@@ -6,7 +6,26 @@ import 'package:flutter/material.dart';
 import 'package:megasprite/src/sprite.dart';
 import 'package:megasprite/src/sprite_atlas.dart';
 
+/// Draws a page of sprites in list order using [Canvas.drawRawAtlas].
+///
+/// Later sprites cover earlier ones. The atlas path uses a uniform scale
+/// derived from the destination width. Match each destination's aspect
+/// ratio to its upright source, swapping the source dimensions for rotated
+/// entries.
+///
+/// ```dart
+/// final painter = MegaSpriteAtlasPainter(
+///   sprites: sprites,
+///   atlas: atlas,
+///   repaint: clock,
+/// );
+/// final view = CustomPaint(painter: painter, size: const Size(320, 180));
+/// ```
+///
+/// Reuse the painter across animation ticks. When replacing or unmounting
+/// the view, call [dispose] to release the painter's image handle.
 class MegaSpriteAtlasPainter extends CustomPainter {
+  /// Draws [sprites] from [atlas] each time `repaint` notifies its listeners.
   MegaSpriteAtlasPainter({
     required this.sprites,
     required this.atlas,
@@ -18,9 +37,13 @@ class MegaSpriteAtlasPainter extends CustomPainter {
   static final double _rotationCos = math.cos(_rotationAngle);
   static final double _rotationSin = math.sin(_rotationAngle);
 
+  /// Runs synchronously before reading [sprites], including an empty list.
   final VoidCallback? onBeforePaint;
 
+  /// The current draw list. In-place changes require a repaint notification.
   final List<Sprite> sprites;
+
+  /// The caller-owned image page used by every sprite in this draw.
   final SpriteAtlas atlas;
   final Paint _paint = Paint();
 
@@ -92,6 +115,7 @@ class MegaSpriteAtlasPainter extends CustomPainter {
     );
   }
 
+  /// Releases the cloned image handle. The caller still owns [atlas].
   void dispose() {
     _clonedImage?.dispose();
     _clonedImage = null;
