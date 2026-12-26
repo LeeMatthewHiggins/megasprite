@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:megasprite/src/cell_binner.dart';
 import 'package:megasprite/src/sprite.dart';
 import 'package:megasprite/src/sprite_atlas.dart';
-import 'package:megasprite/src/sprite_data.dart';
+import 'package:megasprite/src/sprite_batch.dart';
 import 'package:megasprite/src/sprite_metrics.dart';
 import 'package:megasprite/src/texture_buffer.dart';
 import 'package:megasprite/src/texture_encoder.dart';
@@ -18,222 +18,203 @@ class MegaSpriteShaderPainter extends CustomPainter {
     required this.cellSize,
     this.onBeforePaint,
     this.onMetricsUpdate,
+    this.frameId,
+    this.onFrameDrawn,
     super.repaint,
-  });
+  })  : _batch = null,
+        assert(cellSize > 0, 'cellSize must be positive');
 
+  /// Read a reusable batch during paint. It is safe to change the batch once
+  /// paint returns, even while the previous upload is pending. Advance
+  /// [frameId] when changing data if using explicit frame IDs.
+  MegaSpriteShaderPainter.batch({
+    required SpriteBatch batch,
+    required this.atlas,
+    required this.shader,
+    required this.cellSize,
+    this.onBeforePaint,
+    this.onMetricsUpdate,
+    this.frameId,
+    this.onFrameDrawn,
+    super.repaint,
+  })  : sprites = const [],
+        _batch = batch,
+        assert(cellSize > 0, 'cellSize must be positive');
+
+  /// Whether the grid fits the shader's position texture layout.
+  /// This checks dimensions only. Individual cells can still overflow.
+  static bool supportsGrid(Size size, int cellSize) {
+    if (size.isEmpty || !size.isFinite || cellSize <= 0) return false;
+    final totalCells =
+        (size.width / cellSize).ceil() * (size.height / cellSize).ceil();
+    return totalCells <= SpriteTextureLayout.maxCells;
+  }
+
+  /// The input list. Empty when constructed with [MegaSpriteShaderPainter.batch].
   final List<Sprite> sprites;
+  final SpriteBatch? _batch;
+  int get _length => _batch?.length ?? sprites.length;
   final SpriteAtlas atlas;
   final ui.FragmentShader shader;
   final int cellSize;
   final void Function()? onBeforePaint;
+
+  /// Reports a newly encoded frame, before its asynchronous upload completes.
   final void Function(SpriteMetrics)? onMetricsUpdate;
 
-  final _positionBuffer = TextureBuffer();
-  final _cellCountBuffer = TextureBuffer();
+  /// Returns the scene version after [onBeforePaint]. Change this ID whenever
+  /// sprite data changes. An unchanged ID reuses the completed upload.
+  ///
+  /// Without this callback every idle paint initiates an upload, numbered
+  /// consecutively from zero. While busy, later requests wait for another paint.
+  final int Function()? frameId;
 
-  bool _isCreatingTexture = false;
-  int _maxGridColumns = 0;
-  int _maxGridRows = 0;
-  int _maxTotalCells = 0;
-  SpriteTextureLayout? _layout;
+  /// Called after issuing a canvas draw, including repeated draws of the same
+  /// upload. Both arguments describe the texture used for that draw, which may
+  /// lag the latest [frameId]. This does not signal GPU presentation.
+  final void Function(int frameId, SpriteMetrics metrics)? onFrameDrawn;
+
+  /// Resolves when the current upload settles. This does not schedule a paint.
+  /// To draw a static scene, paint once, await this future, then paint again.
+  Future<void> get pendingUpload => _pendingUpload ?? Future<void>.value();
+
+  Future<void>? _pendingUpload;
+  _UploadedFrame? _current;
+  int _nextId = 0;
+  bool _disposed = false;
   SpriteTextureEncoder? _encoder;
-  SpriteCellBinner? _binner;
-  List<int>? _actualCounts;
-  List<SpriteData?>? _spriteDataList;
   final _paint = Paint();
-  Size _lastSize = Size.zero;
-  int _cachedGridColumns = 0;
-  int _cachedGridRows = 0;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (_disposed) return;
     onBeforePaint?.call();
 
-    if (sprites.isEmpty) {
+    if (_length == 0 || size.isEmpty || _disposed) {
+      _reset();
       return;
     }
 
-    final currentPosTexture = _positionBuffer.current;
-    final currentCountTexture = _cellCountBuffer.current;
-
-    if (!_isCreatingTexture) {
-      _createTextures(size);
+    final encoder = _encoder;
+    if (encoder != null &&
+        (encoder.binner.canvasWidth != size.width ||
+            encoder.binner.canvasHeight != size.height)) {
+      _reset();
     }
 
-    if (currentPosTexture == null ||
-        currentCountTexture == null ||
-        _layout == null) {
-      return;
+    final requestedId = frameId?.call();
+    if (_pendingUpload == null &&
+        (requestedId == null || _current?.id != requestedId)) {
+      final encoder = _encoder ??= _createEncoder(size);
+      _pendingUpload = _upload(encoder, requestedId ?? _nextId++).whenComplete(
+        () {
+          _pendingUpload = null;
+        },
+      );
     }
 
-    if (size != _lastSize) {
-      _lastSize = size;
-      _cachedGridColumns = (size.width / cellSize).ceil();
-      _cachedGridRows = (size.height / cellSize).ceil();
-    }
+    final current = _current;
+    if (current == null) return;
 
-    final shaderInstance = shader
-      ..setFloat(0, size.width)
-      ..setFloat(1, size.height)
-      ..setFloat(2, _cachedGridColumns.toDouble())
-      ..setFloat(3, _cachedGridRows.toDouble())
-      ..setFloat(4, atlas.image.width.toDouble())
-      ..setFloat(5, atlas.image.height.toDouble())
-      ..setFloat(6, _layout!.dataTextureWidth.toDouble())
-      ..setFloat(7, _layout!.dataTextureHeight.toDouble())
-      ..setFloat(8, cellSize.toDouble())
+    final positions = current.texture;
+    _paint.shader = shader
+      ..setFloat(0, _encoder!.binner.gridColumns.toDouble())
+      ..setFloat(1, atlas.image.width.toDouble())
+      ..setFloat(2, atlas.image.height.toDouble())
+      ..setFloat(3, positions.width.toDouble())
+      ..setFloat(4, positions.height.toDouble())
+      ..setFloat(5, cellSize.toDouble())
       ..setImageSampler(0, atlas.image)
-      ..setImageSampler(1, currentPosTexture)
-      ..setImageSampler(2, currentCountTexture);
+      ..setImageSampler(1, positions);
 
-    _paint.shader = shaderInstance;
+    canvas.drawRect(Offset.zero & size, _paint);
+    onFrameDrawn?.call(current.id, current.metrics!);
+  }
 
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      _paint,
+  SpriteTextureEncoder _createEncoder(Size size) {
+    final columns = (size.width / cellSize).ceil();
+    final rows = (size.height / cellSize).ceil();
+    final totalCells = columns * rows;
+    if (totalCells > SpriteTextureLayout.maxCells) {
+      throw UnsupportedError(
+        'Grid needs $totalCells cells but the position texture supports '
+        '${SpriteTextureLayout.maxCells}. Increase cellSize.',
+      );
+    }
+    return SpriteTextureEncoder(
+      binner: SpriteCellBinner(
+        canvasWidth: size.width,
+        canvasHeight: size.height,
+        spriteCount: _length,
+        cellSize: cellSize,
+        trackCoverage: onMetricsUpdate != null || onFrameDrawn != null,
+      ),
     );
   }
 
-  void _createTextures(Size canvasSize) {
-    _isCreatingTexture = true;
+  Future<void> _upload(SpriteTextureEncoder encoder, int id) async {
+    final binner = encoder.binner;
+    final batch = _batch;
+    final pixels =
+        batch == null ? encoder.encode(sprites) : encoder.encodeBatch(batch);
+    final actualCounts = encoder.counts;
 
-    final gridColumns = (canvasSize.width / cellSize).ceil();
-    final gridRows = (canvasSize.height / cellSize).ceil();
-    final totalCells = gridColumns * gridRows;
-
-    if (_maxTotalCells != totalCells) {
-      _maxGridColumns = gridColumns;
-      _maxGridRows = gridRows;
-      _maxTotalCells = totalCells;
-      _layout = SpriteTextureLayout(totalCells: totalCells);
-      _positionBuffer.clear();
-      _cellCountBuffer.clear();
-      _binner = null;
-      _actualCounts = null;
-    }
-
-    if (_binner == null ||
-        _binner!.gridColumns != gridColumns ||
-        _binner!.gridRows != gridRows) {
-      _binner = SpriteCellBinner(
-        canvasWidth: canvasSize.width,
-        canvasHeight: canvasSize.height,
-        spriteCount: sprites.length,
-        cellSize: cellSize,
+    SpriteMetrics? metrics;
+    if (onMetricsUpdate != null || onFrameDrawn != null) {
+      final totalSprites = actualCounts.reduce((a, b) => a + b);
+      metrics = SpriteMetrics(
+        avgSpritesPerCell: totalSprites / actualCounts.length,
+        maxSpritesPerCell: encoder.peak,
+        positionTextureWidth: binner.totalCells,
+        positionTextureHeight: encoder.height,
+        gridColumns: binner.gridColumns,
+        gridRows: binner.gridRows,
+        cellCounts: List<int>.unmodifiable(actualCounts),
+        coverage: binner.coverage,
       );
-    } else {
-      _binner!.clear();
+      onMetricsUpdate?.call(metrics);
     }
 
-    if (_actualCounts == null || _actualCounts!.length != _maxTotalCells) {
-      _actualCounts = List<int>.filled(_maxTotalCells, 0);
-    } else {
-      _actualCounts!.fillRange(0, _maxTotalCells, 0);
+    final texture =
+        await uploadTexture(pixels, binner.totalCells, encoder.height);
+
+    // Reset detaches the encoder on resize, clear or disposal. Its outstanding
+    // upload must never replace the next viewport's texture.
+    if (!identical(_encoder, encoder)) {
+      texture.dispose();
+      return;
     }
+    final previous = _current;
+    _current = _UploadedFrame(id, texture, metrics);
+    previous?.texture.dispose();
+  }
 
-    if (_spriteDataList == null || _spriteDataList!.length != sprites.length) {
-      _spriteDataList = List<SpriteData?>.filled(sprites.length, null);
-    } else {
-      _spriteDataList!.fillRange(0, sprites.length, null);
-    }
-
-    final binner = _binner!;
-    final spriteDataList = _spriteDataList!;
-    final actualCounts = _actualCounts!;
-
-    for (var i = 0; i < sprites.length; i++) {
-      final sprite = sprites[i];
-
-      if (sprite.rect.width <= 0 || sprite.rect.height <= 0) {
-        continue;
-      }
-
-      binner.binSprite(
-        spriteIndex: i,
-        rect: sprite.rect,
-      );
-
-      spriteDataList[i] = SpriteData(
-        x: sprite.rect.left,
-        y: sprite.rect.top,
-        width: sprite.rect.width,
-        height: sprite.rect.height,
-        atlasX: sprite.sourceRect.left,
-        atlasY: sprite.sourceRect.top,
-        atlasWidth: sprite.sourceRect.width,
-        atlasHeight: sprite.sourceRect.height,
-        trimOffsetX: sprite.trimOffsetX.toDouble(),
-        trimOffsetY: sprite.trimOffsetY.toDouble(),
-        originalWidth: sprite.originalWidth?.toDouble(),
-        originalHeight: sprite.originalHeight?.toDouble(),
-        rotated: sprite.rotated,
-      );
-    }
-
-    final layout = _layout!;
-
-    if (_encoder == null ||
-        _encoder!.binner.gridColumns != binner.gridColumns ||
-        _encoder!.binner.gridRows != binner.gridRows) {
-      _encoder = SpriteTextureEncoder(
-        binner: binner,
-        canvasWidth: canvasSize.width,
-        canvasHeight: canvasSize.height,
-        layout: layout,
-        maxGridColumns: _maxGridColumns,
-        maxGridRows: _maxGridRows,
-      );
-    }
-
-    final positionPixels =
-        _encoder!.encodePositionData(spriteDataList, actualCounts);
-    final cellCountPixels = _encoder!.encodeCellCountData(actualCounts);
-
-    final totalSprites = actualCounts.reduce((a, b) => a + b);
-    final avgSprites = totalSprites / actualCounts.length;
-    final maxSprites = actualCounts.reduce((a, b) => a > b ? a : b);
-
-    onMetricsUpdate?.call(
-      SpriteMetrics(
-        avgSpritesPerCell: avgSprites,
-        maxSpritesPerCell: maxSprites,
-        positionTextureWidth: layout.dataTextureWidth,
-        positionTextureHeight: layout.dataTextureHeight,
-        gridColumns: _maxGridColumns,
-        gridRows: _maxGridRows,
-        cellCounts: actualCounts,
-      ),
-    );
-
-    Future.wait([
-      _positionBuffer.update(
-        positionPixels,
-        layout.dataTextureWidth,
-        layout.dataTextureHeight,
-      ),
-      _cellCountBuffer.update(
-        cellCountPixels,
-        _maxGridColumns,
-        _maxGridRows,
-      ),
-    ]).then((_) {
-      _isCreatingTexture = false;
-    }).catchError((Object error, StackTrace stackTrace) {
-      _isCreatingTexture = false;
-      Error.throwWithStackTrace(error, stackTrace);
-    });
+  void _reset() {
+    _paint.shader = null;
+    _current?.texture.dispose();
+    _current = null;
+    _encoder = null;
   }
 
   void dispose() {
-    _positionBuffer.dispose();
-    _cellCountBuffer.dispose();
-    _paint.shader = null;
+    _disposed = true;
+    _reset();
   }
 
   @override
   bool shouldRepaint(MegaSpriteShaderPainter oldDelegate) =>
       oldDelegate.sprites != sprites ||
+      oldDelegate._batch != _batch ||
       oldDelegate.cellSize != cellSize ||
       oldDelegate.atlas != atlas ||
-      oldDelegate.shader != shader;
+      oldDelegate.shader != shader ||
+      oldDelegate.frameId != frameId;
+}
+
+class _UploadedFrame {
+  const _UploadedFrame(this.id, this.texture, this.metrics);
+
+  final int id;
+  final ui.Image texture;
+  final SpriteMetrics? metrics;
 }
