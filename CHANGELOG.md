@@ -1,11 +1,27 @@
+## 0.2.0
+
+### Rendering
+
+- Added `MegaSpriteLayer`, a Flutter widget that owns and disposes its Atlas painter. The caller retains ownership of the atlas.
+- Added reusable `SpriteBatch` input, `MegaSpriteShaderPainter.loadProgram()`, grid size checks, upload completion, generation IDs and coverage metrics.
+- Packed cell counts and sprite references into a single variable-height texture. Homogeneous batches can use one or two texels per reference.
+- Fixed source-over blending and draw order for partially transparent and overlapping layers. Fixed independent trim scaling, rotated geometry and scaled trim detection.
+- Added an example gallery with Orbit, Stack lab, Pack and reload, and file drop. Stack lab includes a per-slice signed distance transform and an example shader with a final CRT effect.
+
+### Building and loading
+
+- Added `ZipAtlasLoader.loadPages` for multi-page ZIP files with a name-to-location map. Fixed quoted and Unicode identifiers, exact image lookup, descriptor bounds, and cleanup after partial failures.
+- Prevented false aliases by checking geometry, trim metadata and pixel bytes. Rejected duplicate identifiers and made location lookup linear.
+- Released decoder and temporary image handles. Page-to-atlas conversions now return independent handles.
+
+### Migrating from 0.1.0
+
+- Rebuild your app so the Dart encoder and bundled shader match. Existing list constructors still work. The shader now draws later entries over earlier ones, matching Atlas. Remove any manual list reversal used to compensate for the old shader.
+- Call `dispose()` on each handle returned by `toSpriteAtlas()` or `toSpriteAtlasList()` even after disposing the build result. The result now releases its own trimmed frames. Avoid disposing individual frames from a result.
+- Use distinct source identifiers. An archive that names a missing image now raises `ZipAtlasException`. Earlier releases could silently substitute a different image.
+- Consumers pinning `archive` directly should check compatibility with `archive` 4.0.9 or newer in the 4.x series.
+
 ## 0.1.0
 
-- Initial release
-- GPU-accelerated sprite rendering using fragment shaders
-- Spatial binning for efficient batch rendering
-- Texture atlas building with MaxRects packing algorithm
-- Sprite trimming and whitespace optimization
-- Support for sprite flipping (flipX, flipY)
-- Rotation support for packed sprites
-- ZIP-based atlas serialization and loading
-- Isolate-based atlas building for non-blocking operations
+- Introduced atlas and experimental grid-based shader painters.
+- Added MaxRects packing, transparent margin trimming, rotated packing, ZIP serialization and progress reporting.

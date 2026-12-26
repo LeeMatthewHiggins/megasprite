@@ -1,66 +1,108 @@
 # MegaSprite
 
-High-performance sprite atlas building and rendering for Flutter.
+Draw sprites from a texture atlas in Flutter. Start with a widget, keep a painter for animation, or reuse a batch when updating thousands of positions. The same package can pack PNGs, trim transparent margins and load named sprites from a ZIP.
 
-## Features
+![The stack lab rendering a lighthouse, a rally car and translucent contours](https://raw.githubusercontent.com/LeeMatthewHiggins/megasprite/main/example/assets/stacks.png)
 
-- **Texture atlas building**: MaxRects packing algorithm with automatic sprite trimming
-- **Sprite deduplication**: Detects and eliminates duplicate sprites to optimize atlas size
-- **Rotation support**: Pack sprites rotated for better atlas utilization
-- **Isolate-based processing**: Non-blocking atlas building using Dart isolates
-- **ZIP serialization**: Export and load atlases as compressed archives
-- **Two rendering modes**: Production-ready Canvas.drawAtlas and experimental GPU shader rendering
+## Try it
 
-## Installation
+From a checkout, open the gallery with the following commands. The first three examples generate their own artwork.
+
+```sh
+cd example
+flutter pub get
+flutter run
+```
+
+| Example | What it demonstrates |
+| --- | --- |
+| [Orbit](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/quick_start.dart) | Switch between Atlas and Shader with 2,048 moving sprites. |
+| [Pack and reload](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/atlas_round_trip.dart) | Pack three PNGs, export a ZIP, reload it and draw a `MegaSpriteLayer`. |
+| [Stack lab](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/stack_lab.dart) | Rotate 32 and 48 stacked slices, inspect a signed distance field and apply an effect to the whole stack. |
+| [Drop a file](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/drop_demo.dart) | Animate a local image or a single-page atlas ZIP on desktop. |
+
+## Install
+
+MegaSprite targets Flutter 3.24 or newer and Dart 3.5 or newer. The examples on this branch use the 0.2 API. Check the [published versions](https://pub.dev/packages/megasprite/versions) before choosing a dependency. To use this checkout from a sibling Flutter project, add the local path in your app's `pubspec.yaml`.
 
 ```yaml
 dependencies:
-  megasprite: ^0.1.0
+  megasprite:
+    path: ../megasprite
 ```
 
-## Usage
+For a hosted 0.2 release, use `flutter pub add 'megasprite:^0.2.0'` instead. Run `flutter pub get` after editing dependencies. Import `package:megasprite/megasprite.dart` for the public API.
 
-### Rendering Sprites
+## Draw two sprites
 
-MegaSprite provides two rendering approaches:
-
-#### Atlas Painter (Production Ready)
-
-Uses Flutter's `Canvas.drawAtlas` for reliable, well-tested sprite rendering:
+Register your sprite sheet in your app's Flutter assets. Load it once with `await SpriteAtlas.fromAsset('assets/tiles.png')`, or use `SpriteAtlas.fromBytes(pngBytes)`. Pass the resulting atlas into this widget. The first two 16 × 16 tiles appear side by side at twice their original size.
 
 ```dart
+import 'package:flutter/widgets.dart';
 import 'package:megasprite/megasprite.dart';
 
-class MySpriteWidget extends StatefulWidget {
-  @override
-  State<MySpriteWidget> createState() => _MySpriteWidgetState();
-}
+Widget tiles(SpriteAtlas atlas) => MegaSpriteLayer(
+  atlas: atlas,
+  size: const Size(96, 64),
+  sprites: const [
+    Sprite(
+      sourceRect: Rect.fromLTWH(0, 0, 16, 16),
+      rect: Rect.fromLTWH(8, 16, 32, 32),
+    ),
+    Sprite(
+      sourceRect: Rect.fromLTWH(16, 0, 16, 16),
+      rect: Rect.fromLTWH(48, 16, 32, 32),
+    ),
+  ],
+);
+```
 
-class _MySpriteWidgetState extends State<MySpriteWidget> {
-  late SpriteAtlas atlas;
-  List<Sprite> sprites = [];
+`sourceRect` uses pixels in the atlas. `rect` uses logical pixels on the canvas. Later entries cover earlier ones. The widget manages its painter. The code that loaded the atlas calls `atlas.dispose()` after the last layer using it is removed. For a complete example including async loading and unmounting, see [Pack and reload](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/atlas_round_trip.dart).
 
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: MegaSpriteAtlasPainter(
-        sprites: sprites,
-        atlas: atlas,
-      ),
-    );
+## Choose a renderer
+
+| Goal | Start with | Main constraint |
+| --- | --- | --- |
+| Draw or rebuild a list | `MegaSpriteLayer` | One atlas page per layer. |
+| Update before each draw | `MegaSpriteAtlasPainter` | Uses `Canvas.drawRawAtlas` with uniform scaling. |
+| Measure dense scenes | `MegaSpriteShaderPainter.batch` | Experimental. Integer geometry, cell capacity and asynchronous uploads apply. |
+| Explore per-slice effects | [Stack lab](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/stacking.md) | Separate example shader for a rigid stack of up to 48 layers. |
+
+Atlas derives scale from destination width. Keep the aspect ratio of the upright source. Set `rotated: true` only for a region stored clockwise in the atlas. To move a trimmed frame, use `copyWithPosition(x, y)` to position its original canvas. `copyWithSize` takes the upright size of the visible region.
+
+### Animate without rebuilding
+
+Keep the sprite list and a `ChangeNotifier` or animation controller alive. Update elements in place before notifying `repaint`. Use the painter directly if updates belong in `onBeforePaint`. [Orbit](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/quick_start.dart) shows both painter lifecycles.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:megasprite/megasprite.dart';
+
+class Scene extends ChangeNotifier {
+  final sprites = <Sprite>[];
+
+  void move(int index, Offset origin) {
+    sprites[index] = sprites[index].copyWithPosition(origin.dx, origin.dy);
+    notifyListeners();
   }
+
+  Widget layer(SpriteAtlas atlas) => MegaSpriteLayer(
+    atlas: atlas,
+    sprites: sprites,
+    size: const Size(320, 180),
+    repaint: this,
+  );
 }
 ```
 
-#### Shader Painter (Experimental)
+Populate `scene.sprites` before moving an entry. Dispose the notifier and the atlas when the scene is retired.
 
-The shader painter bins sprites by screen cell. Keep the painter, its shader and its input alive across paints. For an existing list, use `MegaSpriteShaderPainter(sprites: sprites, ...)`. For a dense moving scene, `SpriteBatch` lets you update the same slots each tick without creating a new `Sprite` and destination `Rect` per slot.
+### Reuse shader input
 
-This example scrolls 100,000 one-pixel tiles across a 512 × 288 logical canvas. Supply an initialized atlas with two 8 × 8 tiles, a shader from `packages/megasprite/shaders/sprite_shader.frag` and a ticking `Listenable`. Construct the painter once and pass it to `CustomPaint`.
+This example expects a sheet containing an 8 × 8 tile at the origin and a 512 × 288 viewport. Load the program once with `await MegaSpriteShaderPainter.loadProgram()`. Create one mutable shader instance per painter. Retain the painter in your widget state and pass it to `CustomPaint`.
 
 ```dart
 import 'dart:ui' as ui;
-
 import 'package:flutter/foundation.dart';
 import 'package:megasprite/megasprite.dart';
 
@@ -69,14 +111,12 @@ MegaSpriteShaderPainter scrollingGrid(
   ui.FragmentShader shader,
   Listenable clock,
 ) {
-  const a = ui.Rect.fromLTWH(0, 0, 8, 8);
-  const b = ui.Rect.fromLTWH(8, 0, 8, 8);
   final batch = SpriteBatch(100000);
   var tick = 0;
   return MegaSpriteShaderPainter.batch(
-    batch: batch,
     atlas: atlas,
     shader: shader,
+    batch: batch,
     cellSize: 16,
     repaint: clock,
     frameId: () => tick,
@@ -91,111 +131,87 @@ MegaSpriteShaderPainter scrollingGrid(
           y: (row * 288 ~/ 250).toDouble(),
           width: 1,
           height: 1,
-          sourceRect: (col + row).isEven ? a : b,
+          sourceRect: const ui.Rect.fromLTWH(0, 0, 8, 8),
         );
       }
+    },
+    onFrameDrawn: (id, metrics) {
+      final coverage = metrics.coverage!;
+      if (coverage.hasDrops) debugPrint('Frame $id lost sprite coverage');
     },
   );
 }
 ```
 
-- A batch has a fixed length. Fill each slot before use. The painter reads slots in order during paint. You may change them immediately after paint returns.
-- The first paint starts an asynchronous upload. For a static scene, keep the same `frameId`, await `pendingUpload` and paint again. For animation, change the ID with each scene update. A busy painter reuses the last completed texture. Use `onFrameDrawn(id, metrics)` to identify repeated draws and `metrics.coverage` to check for partial or dropped sprites.
-- Each grid cell has room for 255 references. Every overlapping cell needs one reference. Use `MegaSpriteShaderPainter.supportsGrid(size, cellSize)` to check grid dimensions. It cannot predict overflow. `metrics.uploadBytes` includes one count row and enough rows for the busiest retained cell. A column represents one cell.
-- Batch packing adapts on each upload. Shared unrotated source dimensions need two RGBA texels per reference. With matching destination dimensions across the batch and atlas origins in the range 0–255, one texel suffices. Mixed source sizes, rotations and list input use three texels. A late mismatch can require repacking the prefix. The next frame checks that slot first.
-- Use integer destination sizes of 1–255 pixels, cell-relative origins within −128…127 and atlas sizes of 1–8191 pixels. The packed format quantizes fractional values. Coverage measures cell capacity. Occlusion and out-of-range geometry require separate visual checks.
-- Dispose the painter when replacing it or unmounting. The caller owns the shader, atlas and animation clock. Rebuild the app when changing the bundled shader and its matching Dart encoder.
+- The first paint starts an upload. A later paint draws the most recent completed generation. A busy renderer can repeat a generation. For a static scene use Atlas, or keep `frameId` fixed, await `pendingUpload` and explicitly repaint.
+- The batch has fixed length. Fill all slots before use. You can update them after paint returns. Advance the ID whenever input changes. Dispose the painter, then its shader. The caller owns the atlas and clock.
+- A cell retains the first 255 intersecting references. A sprite crossing several cells needs a slot in each. `onFrameDrawn` reports the actual generation and its `coverage`. Check both `partialSprites` and `droppedSprites`. `supportsGrid(size, cellSize)` checks texture dimensions only.
+- Use integer destinations 1–255 px wide and high. Origins relative to **each** intersected cell must fit −128…127 on both axes. Source sizes must fit 1–8191 px. Out-of-range values can be quantized, clamped or truncated. Use Atlas for geometry beyond these limits.
+- The batch encoder selects one, two or three RGBA texels per retained reference. Uniform unrotated sources share dimensions. Matching destination sizes and source origins in 0–255 enable one texel. A late mismatch may require repacking. List input uses three texels.
 
-#### Checking upload performance
+## Build, export and reload
 
-Run `flutter test test/rendering` for pixel, layout, coverage and upload lifetime checks. With the sibling Birdfeed benchmark checkout on macOS, run the following commands from `../birdfeed_benchmark/benchmark` on a 120 Hz display.
-
-```sh
-python3 tool/run_megasprite.py --output build/list.json
-python3 tool/run_megasprite.py --shader-batch --frames 600 --require-clean-100k --output build/batch.json
-```
-
-Omit `--frames 600` for a direct comparison at the default duration. Compare `freshDrawHz`, repeated and skipped IDs, coverage, `longIntervals` and `overBudgetFrames`. A paint can reuse a texture. A fresh canvas draw does not guarantee physical presentation. The grid exercises small opaque tiles. Benchmark larger sprites and overlapping layers separately.
-
-### Building a Texture Atlas
+Use unique names. `AtlasBuilder` decodes the first frame of each input. Equal pixels can share storage if their dimensions and trim metadata also match. Choose the smallest page suitable for your art. The default 4096 × 4096 page alone occupies 64 MiB at four bytes per pixel.
 
 ```dart
+import 'dart:typed_data';
 import 'package:megasprite/megasprite.dart';
 
-final builder = AtlasBuilder(
-  sizePreset: AtlasSizePreset.size2048,
-  padding: 2,
-  allowRotation: true,
-);
-
-final sprites = [
-  SourceSprite(identifier: 'player', imageBytes: playerBytes),
-  SourceSprite(identifier: 'enemy', imageBytes: enemyBytes),
-];
-
-final result = await builder.build(sprites);
-```
-
-### Using IsolateAtlasBuilder
-
-For non-blocking atlas building:
-
-```dart
-final builder = IsolateAtlasBuilder(
-  sizePreset: AtlasSizePreset.size2048,
-  padding: 2,
-);
-
-final progressStream = builder.build(sprites);
-
-await for (final progress in progressStream) {
-  print('Progress: ${progress.progressPercent}%');
-  if (progress.result != null) {
-    final atlas = progress.result!;
+Future<Uint8List> pack(Uint8List heroPng, Uint8List coinPng) async {
+  final result = await AtlasBuilder(
+    sizePreset: AtlasSizePreset.size1k,
+    padding: 2,
+  ).build([
+    SourceSprite(identifier: 'hero', imageBytes: heroPng),
+    SourceSprite(identifier: 'coin', imageBytes: coinPng),
+  ]);
+  try {
+    return await ZipAtlasExporter().export(result);
+  } finally {
+    result.dispose();
   }
 }
 ```
 
-### Exporting and Loading Atlases
+For in-memory use, `result.toSpriteLocationMap()` maps identifiers to placements and `result.toSpriteAtlasList()` returns independently owned image handles. Dispose each handle as well as the result. For ZIP input, load once with `final pages = await ZipAtlasLoader().loadPages(bytes)` and use the page index for each sprite.
 
 ```dart
-final exporter = ZipAtlasExporter();
-final zipBytes = await exporter.export(atlasResult);
+import 'package:flutter/widgets.dart';
+import 'package:megasprite/megasprite.dart';
 
-final loader = ZipAtlasLoader();
-final loadedAtlas = await loader.load(zipBytes);
+Widget player(ZipAtlasPages pages) {
+  final hero = pages.sprites['hero']!;
+  return MegaSpriteLayer(
+    atlas: pages.atlases[hero.pageIndex],
+    sprites: [hero.sprite.copyWithPosition(24, 32)],
+    size: const Size(320, 180),
+  );
+}
 ```
 
-## API Reference
+Call `pages.dispose()` once after removing its layers. `load(bytes)` remains available for a single page. The loader reads MegaSprite minimal JSON and TexturePacker-style JSON with `meta.pages`. YAML is export-only. Use trusted archives and apply input limits in your app before decoding.
 
-### Rendering
+### Track packing progress
 
-- `MegaSpriteAtlasPainter` - Production-ready painter using Canvas.drawAtlas
-- `MegaSpriteShaderPainter` - Experimental GPU shader painter with spatial binning
-- `SpriteBatch` - Reusable shader input with fixed-length destination, source and rotation buffers
-- `Sprite` - Represents a sprite with position, source rect, and optional transforms
-- `SpriteAtlas` - Wrapper for a texture atlas image
+`IsolateAtlasBuilder` yields to the event loop on the calling isolate. The name is historical. A progress fraction refers to its current phase. Read the result after the stream completes.
 
-### Atlas Building
+```dart
+import 'package:flutter/foundation.dart';
+import 'package:megasprite/megasprite.dart';
 
-- `AtlasBuilder` - Builds texture atlases from source sprites
-- `IsolateAtlasBuilder` - Non-blocking atlas builder using isolates
-- `AtlasBuilderConfig` - Configuration presets for atlas building
-- `AtlasResult` - Result containing packed pages and statistics
-- `AtlasPage` - Single page of a multi-page atlas
+Future<AtlasResult> packWithProgress(List<SourceSprite> inputs) async {
+  final builder = IsolateAtlasBuilder(sizePreset: AtlasSizePreset.size2k);
+  await for (final event in builder.buildWithProgress(inputs)) {
+    debugPrint('${event.phaseLabel} ${(event.progress * 100).round()}%');
+  }
+  return builder.getResult(); // The caller disposes this result.
+}
+```
 
-### Serialization
+## Measure your scene
 
-- `AtlasSerializer` - Serializes atlas data to JSON
-- `AtlasDeserializer` - Deserializes atlas data from JSON
-- `ZipAtlasExporter` - Exports atlases as ZIP archives
-- `ZipAtlasLoader` - Loads atlases from ZIP archives
+The [Birdfeed benchmark](https://github.com/LeeMatthewHiggins/Birdfeed_Benchmark/tree/main/benchmark) exercises both renderers against a sibling checkout. In the [100k upload experiment](https://github.com/LeeMatthewHiggins/Birdfeed_Benchmark/blob/main/benchmark/baselines/shader-upload-v2/README.md) the compact batch averaged 119.70 fresh canvas draws/s in a paired foreground run on an M3 Pro at 120 Hz. Every measured generation was consecutive with full coverage. A 33.33 ms interval failed the strict cadence check. That run used tiny opaque tiles before the translucent stacking fix. It does not predict screen presentation or performance for layered art.
 
-## Requirements
+For overlapping art see [the stack measurements](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/stacking.md). For setup, tests and release checks see [Contributing](https://github.com/LeeMatthewHiggins/megasprite/blob/main/CONTRIBUTING.md).
 
-- Flutter 3.24.0 or higher
-- Dart SDK 3.5.0 or higher
-
-## License
-
-MIT License - see [LICENSE](LICENSE) for details.
+[Changelog](https://github.com/LeeMatthewHiggins/megasprite/blob/main/CHANGELOG.md) · [MIT license](https://github.com/LeeMatthewHiggins/megasprite/blob/main/LICENSE)

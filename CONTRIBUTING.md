@@ -1,0 +1,36 @@
+# Contributing to MegaSprite
+
+Use the Flutter SDK. Run the following commands from a fresh checkout. The gallery and editor depend on the local package. Tests use generated images.
+
+```sh
+flutter pub get
+(cd example && flutter pub get)
+(cd tool/atlas_creator && flutter pub get)
+dart format --output=none --set-exit-if-changed lib test example/lib example/test example/tool tool/check_readme.dart
+dart analyze --fatal-infos
+dart run tool/check_readme.dart
+flutter test
+(cd example && flutter test)
+(cd tool/atlas_creator && flutter test)
+(cd example && flutter build web --release)
+```
+
+Read the [0.2 API review](doc/api-review.md) for ownership, geometry and scheduling tradeoffs.
+
+## Testing a change
+
+- For rendering changes, add a pixel or coverage test in `test/rendering`. Include a failure case when changing a guard. Check both painters with the same inputs. Run [the gallery](example/README.md) on a real target for interaction and rendering changes.
+- For builder and ZIP changes, run the round-trip and multi-page tests in `test/atlas` and `test/zip`. Check trim metadata, aliases, rotation and image lifetimes.
+- For timing comparisons, record the machine, Flutter version, build mode, viewport, input count, warm-up and sample size. Keep failed runs. See [the stack probe](example/tool/STACK_PROFILE.md) and [Birdfeed](https://github.com/LeeMatthewHiggins/Birdfeed_Benchmark/tree/main/benchmark).
+- Include a user-facing changelog entry for a public change. Document ownership and add a compiling usage example when adding an API. Avoid importing `src` from application code.
+
+## Prepare a release
+
+Verify that the version and changelog agree. Check the archived files in a clean checkout. Inspect the example source, screenshot, package shader and license. The editor, development tools and generated platform projects are repository-only.
+
+```sh
+dart doc --validate-links
+dart pub publish --dry-run
+```
+
+The dry run validates a local candidate. Review the output, resolve warnings and confirm any release decision separately. See [Dart's publication guide](https://dart.dev/tools/pub/publishing).

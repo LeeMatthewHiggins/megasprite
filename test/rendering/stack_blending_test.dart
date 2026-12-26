@@ -66,9 +66,30 @@ void main() {
       final atlasPainter =
           MegaSpriteAtlasPainter(sprites: sprites, atlas: atlas);
       addTearDown(atlasPainter.dispose);
+      // Prime extra slots with visible pixels, then reuse the buffers
+      // for zero-area frames. A stale transform would overpaint stack zero.
+      final first = sprites.length;
+      sprites.addAll(
+        List.filled(
+          2,
+          Sprite(
+            rect: const Rect.fromLTWH(0, 0, 1, 1),
+            sourceRect: source(_Tile.blue),
+          ),
+        ),
+      );
+      final initial = PictureRecorder();
+      atlasPainter.paint(Canvas(initial), size);
+      initial.endRecording().dispose();
+      sprites[first] = Sprite(rect: Rect.zero, sourceRect: source(_Tile.blue));
+      sprites[first + 1] = const Sprite(
+        rect: Rect.fromLTWH(0, 0, 1, 1),
+        sourceRect: Rect.zero,
+      );
       final reference = PictureRecorder();
       atlasPainter.paint(Canvas(reference), size);
       await _checkPixels(reference.endRecording(), 'Atlas');
+      sprites.removeRange(first, sprites.length);
 
       final program =
           await FragmentProgram.fromAsset('shaders/sprite_shader.frag');

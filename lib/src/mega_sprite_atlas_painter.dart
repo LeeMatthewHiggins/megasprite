@@ -72,6 +72,8 @@ class MegaSpriteAtlasPainter extends CustomPainter {
 
     for (final sprite in sprites) {
       final src = sprite.sourceRect;
+      // Fully transparent trimmed frames can have a zero-area source.
+      if (src.isEmpty || sprite.rect.isEmpty) continue;
 
       if (sprite.rotated) {
         final scale = sprite.rect.width / src.height;
@@ -104,10 +106,15 @@ class MegaSpriteAtlasPainter extends CustomPainter {
       _rects[rIndex++] = src.bottom;
     }
 
+    if (tIndex == 0) return;
     canvas.drawRawAtlas(
       _clonedImage!,
-      _transforms,
-      _rects,
+      tIndex == _transforms.length
+          ? _transforms
+          : Float32List.sublistView(_transforms, 0, tIndex),
+      rIndex == _rects.length
+          ? _rects
+          : Float32List.sublistView(_rects, 0, rIndex),
       null,
       null,
       null,

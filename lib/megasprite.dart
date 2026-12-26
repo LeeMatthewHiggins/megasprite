@@ -1,8 +1,8 @@
 /// Render sprites from texture atlases with Flutter.
 ///
-/// Start with [MegaSpriteLayer] for ordinary placement, or keep a
-/// [MegaSpriteShaderPainter] and [SpriteBatch] for high update rates.
-/// [AtlasBuilder] packs images and [ZipAtlasLoader] reads saved atlases.
+/// Start with `MegaSpriteLayer` for ordinary placement, or keep a
+/// `MegaSpriteShaderPainter` and `SpriteBatch` for high update rates.
+/// `AtlasBuilder` packs images and `ZipAtlasLoader` reads saved atlases.
 library;
 
 export 'src/atlas/atlas_build_progress.dart';

@@ -7,7 +7,7 @@ environment:
   sdk: ^3.5.0
 
 dependencies:
-  archive: ^3.6.1
+  archive: ^4.0.9
   desktop_drop: ^0.4.4
   file_picker: ^8.1.6
   flutter:

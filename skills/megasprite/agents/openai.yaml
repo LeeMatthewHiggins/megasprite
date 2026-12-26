@@ -1,0 +1,4 @@
+interface:
+  display_name: "MegaSprite"
+  short_description: "Build and verify Flutter sprite scenes and stacks"
+  default_prompt: "Use $megasprite to render my atlas and check draw order and sprite coverage."

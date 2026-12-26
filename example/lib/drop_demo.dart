@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:desktop_drop/desktop_drop.dart';
@@ -60,7 +59,7 @@ class _DropDemoState extends State<DropDemo>
                 RegExp(r'\.(png|jpe?g|webp)$', caseSensitive: false)
                     .hasMatch(f.name),
           );
-          bytes = Uint8List.fromList(image.content as List<int>);
+          bytes = image.content;
         }
       }
       atlas ??= await SpriteAtlas.fromBytes(bytes);

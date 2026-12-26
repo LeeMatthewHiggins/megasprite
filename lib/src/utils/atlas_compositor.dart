@@ -39,9 +39,10 @@ abstract final class AtlasCompositor {
     }
 
     final picture = recorder.endRecording();
-    final atlasImage = await picture.toImage(width, height);
-    picture.dispose();
-
-    return atlasImage;
+    try {
+      return await picture.toImage(width, height);
+    } finally {
+      picture.dispose();
+    }
   }
 }

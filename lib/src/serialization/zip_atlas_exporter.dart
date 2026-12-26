@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -6,25 +7,38 @@ import 'package:megasprite/src/atlas/atlas_result.dart';
 import 'package:megasprite/src/serialization/atlas_serializer.dart';
 import 'package:megasprite/src/utils/megasprite_exception.dart';
 
+/// Writes a UTF-8 descriptor and one PNG per atlas page into a ZIP.
+///
+/// The default compact JSON and TexturePacker-style JSON both support
+/// round trips with ZipAtlasLoader. YAML is for external use only.
 class ZipAtlasExporter {
+  /// Creates an exporter using compact JSON and `atlas0.png` by default.
   ZipAtlasExporter({
     this.format = SerializerFormat.minimalJson,
     this.imageBaseName = 'atlas',
   });
 
+  /// Descriptor format. Both JSON options produce an `atlas.json` entry.
   final SerializerFormat format;
+
+  /// Relative prefix for page images, e.g. `tiles/` creates `tiles/0.png`.
   final String imageBaseName;
 
+  /// Returns the complete ZIP as bytes.
+  ///
+  /// Keep [result] alive until the future completes. The caller retains
+  /// ownership of its images. A round trip through the ZIP loader requires
+  /// at least one page and a JSON [format].
   Future<Uint8List> export(AtlasResult result) async {
     final archive = Archive();
     final serializer = AtlasSerializer.create(format);
 
-    final jsonContent = serializer.serialize(result, imageBaseName);
+    final metadata = utf8.encode(serializer.serialize(result, imageBaseName));
     archive.addFile(
       ArchiveFile(
         'atlas.${serializer.fileExtension}',
-        jsonContent.length,
-        jsonContent.codeUnits,
+        metadata.length,
+        metadata,
       ),
     );
 
@@ -40,12 +54,7 @@ class ZipAtlasExporter {
       );
     }
 
-    final zipData = ZipEncoder().encode(archive);
-    if (zipData == null) {
-      throw ZipAtlasExportException('Failed to encode zip archive');
-    }
-
-    return Uint8List.fromList(zipData);
+    return ZipEncoder().encodeBytes(archive);
   }
 
   Future<Uint8List> _encodePng(ui.Image image) async {
@@ -53,6 +62,6 @@ class ZipAtlasExporter {
     if (byteData == null) {
       throw ZipAtlasExportException('Failed to encode image as PNG');
     }
-    return byteData.buffer.asUint8List();
+    return Uint8List.sublistView(byteData);
   }
 }

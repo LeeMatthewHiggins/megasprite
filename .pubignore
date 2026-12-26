@@ -12,6 +12,7 @@
 /example/tool/
 /example/test/
 /test/
+/skills/
 /.github/
 /.agents/
 /.claude/
@@ -30,3 +31,4 @@
 *.iml
 *.log
 .DS_Store
+/doc/api-review.md

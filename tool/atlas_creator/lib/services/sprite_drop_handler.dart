@@ -82,8 +82,7 @@ class SpriteDropHandler {
 
       for (final file in archive) {
         if (file.isFile && isImageFile(file.name.toLowerCase())) {
-          final content = file.content as List<int>;
-          final imageBytes = Uint8List.fromList(content);
+          final imageBytes = file.content;
           entries.add(
             SpriteEntry(
               identifier: _buildIdentifier(file.name, folderPrefix),

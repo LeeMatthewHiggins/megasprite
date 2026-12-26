@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:megasprite/src/atlas/atlas_build_progress.dart';
 import 'package:megasprite/src/atlas/atlas_builder_config.dart';
 import 'package:megasprite/src/atlas/atlas_page.dart';
 import 'package:megasprite/src/atlas/atlas_result.dart';
 import 'package:megasprite/src/atlas/image_trimmer.dart';
+import 'package:megasprite/src/atlas/sprite_input.dart';
 import 'package:megasprite/src/models/packed_sprite.dart';
 import 'package:megasprite/src/models/source_sprite.dart';
 import 'package:megasprite/src/models/sprite_frame.dart';
@@ -102,7 +102,13 @@ class _DecodedImage {
   final int height;
 }
 
+/// Builds an atlas in stages and streams progress.
+///
+/// This implementation yields to the event loop on the caller's isolate.
+/// CPU-heavy work can still delay UI frames. Use one builder per active build.
+/// [padding] applies to all four sides of each placement.
 class IsolateAtlasBuilder {
+  /// Configures decoding, trimming and packing for subsequent builds.
   IsolateAtlasBuilder({
     this.sizePreset = AtlasBuilderConfig.defaultSizePreset,
     this.padding = AtlasBuilderConfig.defaultPadding,
@@ -112,18 +118,51 @@ class IsolateAtlasBuilder {
     this.scalePercent = AtlasBuilderConfig.defaultScalePercent,
   });
 
+  /// Square dimensions of every generated page.
   final AtlasSizePreset sizePreset;
+
+  /// Number of pixels reserved on each side of a packed sprite.
   final int padding;
+
+  /// Whether a placement can be stored rotated 90 degrees clockwise.
   final bool allowRotation;
+
+  /// Only pixels with alpha above this 0–255 threshold set the crop bounds.
   final int trimTolerance;
+
+  /// How the builder chooses among available spaces for each frame.
   final PackingAlgorithm packingAlgorithm;
+
+  /// Pre-trim size as a percentage of the source, using nearest-neighbor sampling.
   final double scalePercent;
 
   AtlasResult? _lastResult;
 
+  /// Starts building when the stream is listened to. Await completion before
+  /// calling [getResult].
+  ///
+  /// The stream reports progress within each phase. Failures arrive as
+  /// stream errors. Each source needs a unique identifier.
+  ///
+  /// ```dart
+  /// Future<AtlasResult> buildAtlas(
+  ///   List<SourceSprite> sprites,
+  ///   void Function(String, double) onProgress,
+  /// ) async {
+  ///   final builder = IsolateAtlasBuilder(sizePreset: AtlasSizePreset.size2k);
+  ///   await for (final event in builder.buildWithProgress(sprites)) {
+  ///     onProgress(event.phaseLabel, event.progress);
+  ///   }
+  ///   return builder.getResult();
+  /// }
+  /// ```
+  ///
+  /// The caller must dispose any previous result before discarding it.
   Stream<AtlasBuildProgress> buildWithProgress(
     List<SourceSprite> sprites,
   ) async* {
+    _lastResult = null;
+    validateIdentifiers(sprites);
     final total = sprites.length;
 
     yield AtlasBuildProgress(
@@ -133,41 +172,38 @@ class IsolateAtlasBuilder {
     );
 
     final decodedImages = <_DecodedImage>[];
-    final identifiers = <String>[];
 
     final needsScaling = scalePercent != 100;
 
     for (var i = 0; i < sprites.length; i++) {
       final sprite = sprites[i];
+      final image = await decodeSprite(sprite);
       try {
-        final image = await _decodeImage(sprite.imageBytes);
         final byteData = await image.toByteData();
-        if (byteData != null) {
-          var pixels = byteData.buffer.asUint8List();
-          var width = image.width;
-          var height = image.height;
-
-          if (needsScaling) {
-            final scaled = _scalePixels(pixels, width, height, scalePercent);
-            pixels = scaled.pixels;
-            width = scaled.width;
-            height = scaled.height;
-          }
-
-          decodedImages.add(
-            _DecodedImage(
-              pixels: pixels,
-              width: width,
-              height: height,
-            ),
+        if (byteData == null) {
+          throw AtlasBuildException(
+            'Could not read pixels for "${sprite.identifier}"',
           );
-          identifiers.add(sprite.identifier);
         }
-        image.dispose();
-      } on Exception catch (e) {
-        throw AtlasBuildException(
-          'Failed to decode image "${sprite.identifier}": $e',
+        var pixels = byteData.buffer.asUint8List(
+          byteData.offsetInBytes,
+          byteData.lengthInBytes,
         );
+        var width = image.width;
+        var height = image.height;
+
+        if (needsScaling) {
+          final scaled = _scalePixels(pixels, width, height, scalePercent);
+          pixels = scaled.pixels;
+          width = scaled.width;
+          height = scaled.height;
+        }
+
+        decodedImages.add(
+          _DecodedImage(pixels: pixels, width: width, height: height),
+        );
+      } finally {
+        image.dispose();
       }
 
       yield AtlasBuildProgress(
@@ -188,7 +224,7 @@ class IsolateAtlasBuilder {
 
     for (var i = 0; i < decodedImages.length; i++) {
       final decoded = decodedImages[i];
-      final identifier = identifiers[i];
+      final identifier = sprites[i].identifier;
 
       final trimResult = _trimImage(
         decoded.pixels,
@@ -283,6 +319,8 @@ class IsolateAtlasBuilder {
     _lastResult = await _buildFinalResult(buildResult);
   }
 
+  /// Returns the caller-owned result of the last successful build.
+  /// Throws [StateError] if the latest build has not completed successfully.
   AtlasResult getResult() {
     if (_lastResult == null) {
       throw StateError('No result available. Call buildWithProgress first.');
@@ -291,105 +329,80 @@ class IsolateAtlasBuilder {
   }
 
   Future<AtlasResult> _buildFinalResult(_BuildResult buildResult) async {
-    final spriteFrames = <SpriteFrame>[];
-
-    for (final processed in buildResult.processedSprites) {
-      ui.Image image;
-      if (processed.trimRect.isEmpty) {
-        image = await _createEmptyImage();
-      } else {
-        image = await ImageTrimmer.createImageFromPixels(
-          processed.trimmedPixels,
-          processed.trimRect.width,
-          processed.trimRect.height,
-        );
-      }
-      spriteFrames.add(
-        SpriteFrame(
-          identifier: processed.identifier,
-          trimmedImage: image,
-          trimRect: processed.trimRect,
-          pixelHash: processed.pixelHash,
-        ),
-      );
-    }
-
     final pages = <AtlasPage>[];
+    try {
+      for (final page in buildResult.pages) {
+        pages.add(await _buildPage(page, buildResult.processedSprites));
+      }
+      return AtlasResult(
+        pages: pages,
+        totalSpriteCount: buildResult.totalSpriteCount,
+        uniqueSpriteCount: buildResult.uniqueSpriteCount,
+        duplicateCount: buildResult.duplicateCount,
+      );
+    } on Object {
+      for (final page in pages) {
+        page.dispose();
+      }
+      rethrow;
+    }
+  }
 
-    for (final pageData in buildResult.pages) {
-      final packedSprites = <PackedSprite>[];
-
-      for (final packed in pageData.packedSprites) {
-        packedSprites.add(
-          PackedSprite(
-            frame: spriteFrames[packed.spriteIndex],
-            x: packed.x,
-            y: packed.y,
-            rotated: packed.rotated,
-            pageIndex: packed.pageIndex,
+  Future<AtlasPage> _buildPage(
+    _PageData page,
+    List<_ProcessedSprite> sprites,
+  ) async {
+    // Only unique placements need images. Aliases reuse the exact same frame.
+    final byIndex = <int, PackedSprite>{};
+    try {
+      for (final packed in page.packedSprites) {
+        final source = sprites[packed.spriteIndex];
+        final trim = source.trimRect;
+        final image = trim.isEmpty
+            ? await ImageTrimmer.createImageFromPixels(Uint8List(4), 1, 1)
+            : await ImageTrimmer.createImageFromPixels(
+                source.trimmedPixels,
+                trim.width,
+                trim.height,
+              );
+        byIndex[packed.spriteIndex] = PackedSprite(
+          frame: SpriteFrame(
+            identifier: source.identifier,
+            trimmedImage: image,
+            trimRect: trim,
+            pixelHash: source.pixelHash,
           ),
+          x: packed.x,
+          y: packed.y,
+          rotated: packed.rotated,
+          pageIndex: packed.pageIndex,
         );
       }
 
-      final aliases = <SpriteAlias>[];
-      for (final alias in pageData.aliases) {
-        final targetPacked = packedSprites.firstWhere(
-          (p) => spriteFrames.indexOf(p.frame) == alias.targetSpriteIndex,
-        );
-        aliases.add(
+      final aliases = [
+        for (final alias in page.aliases)
           SpriteAlias(
             identifier: alias.identifier,
-            packedSprite: targetPacked,
+            packedSprite: byIndex[alias.targetSpriteIndex]!,
           ),
-        );
+      ];
+      final packed = byIndex.values.toList();
+      final image =
+          await AtlasCompositor.composite(packed, page.width, page.height);
+      return AtlasPage(
+        image: image,
+        packedSprites: packed,
+        aliases: aliases,
+        pageIndex: page.pageIndex,
+        width: page.width,
+        height: page.height,
+      );
+    } on Object {
+      for (final placement in byIndex.values) {
+        placement.frame.trimmedImage.dispose();
       }
-
-      final atlasImage = await _compositeAtlasImage(
-        packedSprites,
-        pageData.width,
-        pageData.height,
-      );
-
-      pages.add(
-        AtlasPage(
-          image: atlasImage,
-          packedSprites: packedSprites,
-          aliases: aliases,
-          pageIndex: pageData.pageIndex,
-          width: pageData.width,
-          height: pageData.height,
-        ),
-      );
+      rethrow;
     }
-
-    return AtlasResult(
-      pages: pages,
-      totalSpriteCount: buildResult.totalSpriteCount,
-      uniqueSpriteCount: buildResult.uniqueSpriteCount,
-      duplicateCount: buildResult.duplicateCount,
-    );
-  }
-
-  Future<ui.Image> _createEmptyImage() async {
-    final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder);
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(1, 1);
-    picture.dispose();
-    return image;
-  }
-
-  Future<ui.Image> _compositeAtlasImage(
-    List<PackedSprite> packed,
-    int width,
-    int height,
-  ) =>
-      AtlasCompositor.composite(packed, width, height);
-
-  Future<ui.Image> _decodeImage(Uint8List bytes) async {
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    return frame.image;
   }
 
   Future<void> _yieldToEventLoop() async {
@@ -490,22 +503,21 @@ class _DeduplicationResult {
 }
 
 _DeduplicationResult _deduplicateSprites(List<_ProcessedSprite> sprites) {
-  final hashToIndex = <int, int>{};
+  final seen = SpriteDeduplicator();
   final uniqueIndices = <int>[];
   final duplicates = <int, int>{};
 
   for (var i = 0; i < sprites.length; i++) {
     final sprite = sprites[i];
-    if (sprite.trimRect.isEmpty) {
-      uniqueIndices.add(i);
-      continue;
-    }
-
-    final existingIndex = hashToIndex[sprite.pixelHash];
+    final existingIndex = seen.findOrAdd(
+      i,
+      sprite.pixelHash,
+      sprite.trimRect,
+      sprite.trimmedPixels,
+    );
     if (existingIndex != null) {
       duplicates[i] = existingIndex;
     } else {
-      hashToIndex[sprite.pixelHash] = i;
       uniqueIndices.add(i);
     }
   }
@@ -542,14 +554,12 @@ Future<void> _packSpritesAsync(
       ..sort((a, b) {
         final spriteA = allSprites[a];
         final spriteB = allSprites[b];
-        final maxA =
-            spriteA.trimRect.width > spriteA.trimRect.height
-                ? spriteA.trimRect.width
-                : spriteA.trimRect.height;
-        final maxB =
-            spriteB.trimRect.width > spriteB.trimRect.height
-                ? spriteB.trimRect.width
-                : spriteB.trimRect.height;
+        final maxA = spriteA.trimRect.width > spriteA.trimRect.height
+            ? spriteA.trimRect.width
+            : spriteA.trimRect.height;
+        final maxB = spriteB.trimRect.width > spriteB.trimRect.height
+            ? spriteB.trimRect.width
+            : spriteB.trimRect.height;
         return maxB.compareTo(maxA);
       });
 
@@ -630,12 +640,13 @@ Future<void> _packSpritesAsync(
     }
 
     final aliases = <_AliasData>[];
+    final packedIndices = {
+      for (final sprite in packedOnPage) sprite.spriteIndex,
+    };
     for (final entry in deduplication.duplicates.entries) {
       final duplicateIndex = entry.key;
       final originalIndex = entry.value;
-      final isOnThisPage =
-          packedOnPage.any((p) => p.spriteIndex == originalIndex);
-      if (isOnThisPage) {
+      if (packedIndices.contains(originalIndex)) {
         aliases.add(
           _AliasData(
             identifier: allSprites[duplicateIndex].identifier,
