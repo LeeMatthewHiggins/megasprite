@@ -124,6 +124,10 @@ class MegaSpriteShaderPainter extends CustomPainter {
       ..setFloat(3, positions.width.toDouble())
       ..setFloat(4, positions.height.toDouble())
       ..setFloat(5, cellSize.toDouble())
+      ..setFloat(6, current.layout.source.width)
+      ..setFloat(7, current.layout.source.height)
+      ..setFloat(8, current.layout.destination.width)
+      ..setFloat(9, current.layout.destination.height)
       ..setImageSampler(0, atlas.image)
       ..setImageSampler(1, positions);
 
@@ -185,7 +189,7 @@ class MegaSpriteShaderPainter extends CustomPainter {
       return;
     }
     final previous = _current;
-    _current = _UploadedFrame(id, texture, metrics);
+    _current = _UploadedFrame(id, texture, metrics, encoder.layout);
     previous?.texture.dispose();
   }
 
@@ -212,9 +216,10 @@ class MegaSpriteShaderPainter extends CustomPainter {
 }
 
 class _UploadedFrame {
-  const _UploadedFrame(this.id, this.texture, this.metrics);
+  const _UploadedFrame(this.id, this.texture, this.metrics, this.layout);
 
   final int id;
   final ui.Image texture;
+  final SpriteTextureLayout layout;
   final SpriteMetrics? metrics;
 }

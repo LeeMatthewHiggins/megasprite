@@ -18,9 +18,12 @@ class SpriteTextureEncoder {
   final _PositionWriter _positions;
   final List<int> counts;
   int peak = 0;
-  int get height => SpriteTextureLayout.rowsFor(peak);
+  int _lastMismatch = 0;
+  int get height => layout.rowsFor(peak);
+  SpriteTextureLayout get layout => _positions.layout;
 
   Uint8List encode(List<Sprite> sprites) {
+    _positions.layout = SpriteTextureLayout.full;
     binner.clear();
     for (var i = 0; i < sprites.length; i++) {
       final sprite = sprites[i];
@@ -39,6 +42,10 @@ class SpriteTextureEncoder {
   }
 
   Uint8List encodeBatch(SpriteBatch batch) {
+    if (_tryCompact(batch)) return _finish();
+    // Discard any tentative writes by resetting demand. Only retained slots
+    // in the completed layout are sampled by the shader.
+    _positions.layout = SpriteTextureLayout.wide(batch);
     binner.clear();
     final r = batch.bounds;
     for (var i = 0; i < batch.length; i++) {
@@ -54,6 +61,53 @@ class SpriteTextureEncoder {
       );
     }
     return _finish();
+  }
+
+  // Recheck a previously failing slot first. A mixed batch should not pay
+  // for encoding a long prefix again on every tick.
+  bool _tryCompact(SpriteBatch batch) {
+    final candidate = SpriteTextureLayout.compactCandidate(batch);
+    if (candidate.slotRows != 1) return false;
+    final r = batch.bounds;
+    final src = batch.sources.first;
+    final sw = src.width;
+    final sh = src.height;
+    final dw = r[2] - r[0];
+    final dh = r[3] - r[1];
+
+    if (_lastMismatch >= batch.length) _lastMismatch = 0;
+    _positions.layout = candidate;
+    binner.clear();
+    // Iteration -1 checks the previous mismatch without submitting it.
+    // All writes then happen in the original order.
+    for (var i = -1; i < batch.length; i++) {
+      final index = i < 0 ? _lastMismatch : i;
+      final j = index * 4;
+      final source = batch.sources[index];
+      if (batch.rotations[index] != 0 ||
+          source.width != sw ||
+          source.height != sh ||
+          !(source.left >= 0 &&
+              source.left < 256 &&
+              source.top >= 0 &&
+              source.top < 256) ||
+          r[j + 2] - r[j] != dw ||
+          r[j + 3] - r[j + 1] != dh) {
+        _lastMismatch = index;
+        return false;
+      }
+      if (i < 0) continue;
+      _submit(
+        i,
+        r[j],
+        r[j + 1],
+        r[j + 2],
+        r[j + 3],
+        source,
+        rotated: false,
+      );
+    }
+    return true;
   }
 
   @pragma('vm:prefer-inline')
@@ -127,19 +181,21 @@ class SpriteTextureEncoder {
   }
 }
 
-/// Each sprite has three RGBA texels in its cell's column. The first contains
-/// cell-relative XY and destination WH, the next two atlas XY and WH/rotation.
+/// The first texel always contains cell-relative XY. Single-texel slots
+/// use the other two channels for atlas XY. Longer slots store destination
+/// WH there and use a separate texel for 16-bit atlas coordinates.
 final class _PositionWriter {
   _PositionWriter(this._stride)
       : words = Uint32List(
           _stride *
-              SpriteTextureLayout.rowsFor(
+              SpriteTextureLayout.full.rowsFor(
                 MegaSpriteConfig.maxSpritesPerCell,
               ),
         );
 
   final int _stride;
   final Uint32List words;
+  SpriteTextureLayout layout = SpriteTextureLayout.full;
 
   // Only the general multi-cell traversal needs to retain these fields.
   double left = 0;
@@ -177,12 +233,20 @@ final class _PositionWriter {
     const offset = MegaSpriteConfig.signedByteOffset;
     final x = (dx + offset).toInt().clamp(0, 255);
     final y = (dy + offset).toInt().clamp(0, 255);
+    final step = layout.slotRows;
+    final base = cell + _stride * (1 + slot * step);
+    if (step == 1) {
+      words[base] = _nativeWord(
+        x | (y << 8) | (src.left.toInt() << 16) | (src.top.toInt() << 24),
+      );
+      return;
+    }
     final size = ((w.toInt() & 0xff) << 16) | ((h.toInt() & 0xff) << 24);
-    final base = cell + _stride * SpriteTextureLayout.rowsFor(slot);
     words[base] = _nativeWord(size | x | (y << 8));
     words[base + _stride] = _nativeWord(
       (src.left.toInt() & 0xffff) | ((src.top.toInt() & 0xffff) << 16),
     );
+    if (step == 2) return;
     const mask = MegaSpriteConfig.maxAtlasDimension;
     words[base + 2 * _stride] = _nativeWord(
       (src.width.toInt() & mask) |

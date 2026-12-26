@@ -4,6 +4,8 @@ uniform float uGridColumns;
 uniform vec2 uAtlasSize;
 uniform vec2 uPositionDataSize;
 uniform float uCellSize;
+uniform vec2 uSharedSource;
+uniform vec2 uSharedDestination;
 uniform sampler2D uAtlasTexture;
 uniform sampler2D uPositionData;
 
@@ -21,7 +23,8 @@ void main() {
   float cellIndex = cellCoord.y * uGridColumns + cellCoord.x;
   vec2 pixelInCell = pixelPos - cellCoord * uCellSize;
 
-  // A column contains one count followed by three texels per sprite.
+  bool compact = uSharedDestination.x > 0.0;
+  float stride = compact ? 1.0 : (uSharedSource.x > 0.0 ? 2.0 : 3.0);
   vec2 texel = 1.0 / uPositionDataSize;
   float u = (cellIndex + 0.5) * texel.x;
   float count = floor(texture(uPositionData, vec2(u, 0.5 * texel.y)).r * 255.0 + 0.5);
@@ -32,22 +35,28 @@ void main() {
 
     // Reject misses using just the position texel. The grid already clips
     // each fragment to this cell, including sprites spanning multiple cells.
-    float row = float(i) * 3.0 + 1.5;
+    float row = float(i) * stride + 1.5;
     vec4 pos = floor(texture(uPositionData, vec2(u, row * texel.y)) * 255.0 + 0.5);
     vec2 local = pixelInCell - (pos.rg - kSignedByteOffset);
-    if (local.x < 0.0 || local.y < 0.0 || local.x >= pos.b || local.y >= pos.a) {
+    vec2 destSize = compact ? uSharedDestination : pos.ba;
+    if (local.x < 0.0 || local.y < 0.0 || local.x >= destSize.x || local.y >= destSize.y) {
       continue;
     }
 
-    vec4 origin = floor(texture(uPositionData, vec2(u, (row + 1.0) * texel.y)) * 255.0 + 0.5);
-    vec4 size = floor(texture(uPositionData, vec2(u, (row + 2.0) * texel.y)) * 255.0 + 0.5);
-    vec2 atlasPos = origin.rb + origin.ga * 256.0;
-    vec2 atlasSize = size.rb + mod(size.ga, kRotationBitMask) * 256.0;
-
-    vec2 uv = local / pos.ba;
-    if (mod(size.g, kFlipYBitMask) >= kFlipXBitMask) uv.x = 1.0 - uv.x;
-    if (size.g >= kFlipYBitMask) uv.y = 1.0 - uv.y;
-    if (mod(size.g, kFlipXBitMask) >= kRotationBitMask) uv = vec2(1.0 - uv.y, uv.x);
+    vec2 atlasPos = pos.ba;
+    if (!compact) {
+      vec4 origin = floor(texture(uPositionData, vec2(u, (row + 1.0) * texel.y)) * 255.0 + 0.5);
+      atlasPos = origin.rb + origin.ga * 256.0;
+    }
+    vec2 atlasSize = uSharedSource;
+    vec2 uv = local / destSize;
+    if (uSharedSource.x == 0.0) {
+      vec4 size = floor(texture(uPositionData, vec2(u, (row + 2.0) * texel.y)) * 255.0 + 0.5);
+      atlasSize = size.rb + mod(size.ga, kRotationBitMask) * 256.0;
+      if (mod(size.g, kFlipYBitMask) >= kFlipXBitMask) uv.x = 1.0 - uv.x;
+      if (size.g >= kFlipYBitMask) uv.y = 1.0 - uv.y;
+      if (mod(size.g, kFlipXBitMask) >= kRotationBitMask) uv = vec2(1.0 - uv.y, uv.x);
+    }
 
     vec4 color = texture(uAtlasTexture, (atlasPos + uv * atlasSize) / uAtlasSize);
     fragColor = mix(fragColor, color, color.a);
