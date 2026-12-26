@@ -20,6 +20,7 @@ export 'src/serialization/zip_atlas_exporter.dart';
 export 'src/serialization/zip_atlas_loader.dart';
 export 'src/sprite.dart';
 export 'src/sprite_atlas.dart';
+export 'src/sprite_batch.dart';
 export 'src/sprite_effect.dart';
 export 'src/sprite_metrics.dart';
 export 'src/utils/megasprite_exception.dart';

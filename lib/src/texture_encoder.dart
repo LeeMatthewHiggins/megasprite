@@ -1,156 +1,267 @@
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:megasprite/src/cell_binner.dart';
 import 'package:megasprite/src/config.dart';
-import 'package:megasprite/src/sprite_data.dart';
+import 'package:megasprite/src/sprite.dart';
+import 'package:megasprite/src/sprite_batch.dart';
 import 'package:megasprite/src/texture_layout.dart';
 
-/// Encodes sprite data into texture pixels for GPU-based sprite rendering.
-///
-/// Each sprite uses 3 pixels (12 bytes) in the position data texture:
-///
-/// Pixel 0 (Position & Size):
-///   R: relative X position (signed byte + 128 offset)
-///   G: relative Y position (signed byte + 128 offset)
-///   B: sprite width (0-255)
-///   A: sprite height (0-255)
-///
-/// Pixel 1 (Atlas Position):
-///   R: atlas X low byte
-///   G: atlas X high byte
-///   B: atlas Y low byte
-///   A: atlas Y high byte
-///
-/// Pixel 2 (Atlas Size & Flags):
-///   R: atlas width low byte
-///   G: atlas width high byte [bits 0-4: high bits, bit 5: rotated, bit 6: flipX, bit 7: flipY]
-///   B: atlas height low byte
-///   A: atlas height high byte [bits 0-4: high bits, bits 5-7: effect]
+/// Packs each sprite directly into the next free slot of every covered cell.
+/// The returned byte views are reused and valid until the next encode.
 class SpriteTextureEncoder {
-  SpriteTextureEncoder({
-    required this.binner,
-    required this.canvasWidth,
-    required this.canvasHeight,
-    required this.layout,
-    required this.maxGridColumns,
-    required this.maxGridRows,
-  }) {
-    final positionPixelCount =
-        layout.dataTextureWidth * layout.dataTextureHeight * 4;
-    _positionPixels = Uint8List(positionPixelCount);
-
-    final cellCountPixelCount = maxGridColumns * maxGridRows * 4;
-    _cellCountPixels = Uint8List(cellCountPixelCount);
-  }
+  SpriteTextureEncoder({required this.binner})
+      : _positions = _PositionWriter(binner.totalCells),
+        counts = List<int>.filled(binner.totalCells, 0);
 
   final SpriteCellBinner binner;
-  final double canvasWidth;
-  final double canvasHeight;
-  final SpriteTextureLayout layout;
-  final int maxGridColumns;
-  final int maxGridRows;
+  final _PositionWriter _positions;
+  final List<int> counts;
+  int peak = 0;
+  int _lastMismatch = 0;
+  int get height => layout.rowsFor(peak);
+  SpriteTextureLayout get layout => _positions.layout;
 
-  late final Uint8List _positionPixels;
-  late final Uint8List _cellCountPixels;
+  Uint8List encode(List<Sprite> sprites) {
+    _positions.layout = SpriteTextureLayout.full;
+    binner.clear();
+    for (var i = 0; i < sprites.length; i++) {
+      final sprite = sprites[i];
+      final r = sprite.rect;
+      _submit(
+        i,
+        r.left,
+        r.top,
+        r.right,
+        r.bottom,
+        sprite.sourceRect,
+        rotated: sprite.rotated,
+      );
+    }
+    return _finish();
+  }
 
-  Uint8List encodePositionData(
-    List<SpriteData?> sprites,
-    List<int> actualCounts,
-  ) {
-    final pixels = _positionPixels;
-    final gridColumns = binner.gridColumns;
-    final gridRows = binner.gridRows;
-    final cellSize = binner.cellSize;
-    final cellBins = binner.cellBins;
-    final dataTextureWidth = layout.dataTextureWidth;
-    const maxSprites = MegaSpriteConfig.maxSpritesPerCell;
-    const pixelsPerSprite = MegaSpriteConfig.pixelsPerSprite;
-    const signedOffset = MegaSpriteConfig.signedByteOffset;
+  Uint8List encodeBatch(SpriteBatch batch) {
+    if (_tryCompact(batch)) return _finish();
+    // Discard any tentative writes by resetting demand. Only retained slots
+    // in the completed layout are sampled by the shader.
+    _positions.layout = SpriteTextureLayout.wide(batch);
+    binner.clear();
+    final r = batch.bounds;
+    for (var i = 0; i < batch.length; i++) {
+      final j = i * 4;
+      _submit(
+        i,
+        r[j],
+        r[j + 1],
+        r[j + 2],
+        r[j + 3],
+        batch.sources[i],
+        rotated: batch.rotations[i] != 0,
+      );
+    }
+    return _finish();
+  }
 
-    for (var cellY = 0; cellY < gridRows; cellY++) {
-      for (var cellX = 0; cellX < gridColumns; cellX++) {
-        final cellIndex = cellY * gridColumns + cellX;
-        final spritesInCell = cellBins[cellIndex];
-        final cellSpriteCount = binner.getCellCount(cellIndex);
+  // Recheck a previously failing slot first. A mixed batch should not pay
+  // for encoding a long prefix again on every tick.
+  bool _tryCompact(SpriteBatch batch) {
+    final candidate = SpriteTextureLayout.compactCandidate(batch);
+    if (candidate.slotRows != 1) return false;
+    final r = batch.bounds;
+    final src = batch.sources.first;
+    final sw = src.width;
+    final sh = src.height;
+    final dw = r[2] - r[0];
+    final dh = r[3] - r[1];
 
-        final startIndex =
-            cellSpriteCount > maxSprites ? cellSpriteCount - maxSprites : 0;
+    if (_lastMismatch >= batch.length) _lastMismatch = 0;
+    _positions.layout = candidate;
+    binner.clear();
+    // Iteration -1 checks the previous mismatch without submitting it.
+    // All writes then happen in the original order.
+    for (var i = -1; i < batch.length; i++) {
+      final index = i < 0 ? _lastMismatch : i;
+      final j = index * 4;
+      final source = batch.sources[index];
+      if (batch.rotations[index] != 0 ||
+          source.width != sw ||
+          source.height != sh ||
+          !(source.left >= 0 &&
+              source.left < 256 &&
+              source.top >= 0 &&
+              source.top < 256) ||
+          r[j + 2] - r[j] != dw ||
+          r[j + 3] - r[j + 1] != dh) {
+        _lastMismatch = index;
+        return false;
+      }
+      if (i < 0) continue;
+      _submit(
+        i,
+        r[j],
+        r[j + 1],
+        r[j + 2],
+        r[j + 3],
+        source,
+        rotated: false,
+      );
+    }
+    return true;
+  }
 
-        final cellTopLeftX = cellX * cellSize;
-        final cellTopLeftY = cellY * cellSize;
-
-        var encodedCount = 0;
-
-        for (var i = startIndex; i < cellSpriteCount; i++) {
-          final sprite = sprites[spritesInCell[i]];
-          if (sprite == null) continue;
-
-          final relX = (sprite.x - cellTopLeftX + signedOffset).toInt();
-          final relY = (sprite.y - cellTopLeftY + signedOffset).toInt();
-
-          final byteX = relX < 0 ? 0 : (relX > 255 ? 255 : relX);
-          final byteY = relY < 0 ? 0 : (relY > 255 ? 255 : relY);
-          final byteWidth = sprite.width.toInt() & 0xFF;
-          final byteHeight = sprite.height.toInt() & 0xFF;
-
-          final atlasX = sprite.atlasX.toInt();
-          final atlasY = sprite.atlasY.toInt();
-          final atlasWidth = sprite.atlasWidth.toInt();
-          final atlasHeight = sprite.atlasHeight.toInt();
-
-          final pixelU = encodedCount * pixelsPerSprite;
-          final pixelV = cellIndex;
-          final pixelBase = (pixelV * dataTextureWidth + pixelU) * 4;
-
-          pixels[pixelBase] = byteX;
-          pixels[pixelBase + 1] = byteY;
-          pixels[pixelBase + 2] = byteWidth;
-          pixels[pixelBase + 3] = byteHeight;
-
-          pixels[pixelBase + 4] = atlasX & 0xFF;
-          pixels[pixelBase + 5] = atlasX >> 8;
-          pixels[pixelBase + 6] = atlasY & 0xFF;
-          pixels[pixelBase + 7] = atlasY >> 8;
-
-          final rotationFlag =
-              sprite.rotated ? MegaSpriteConfig.rotationBitMask : 0;
-          final flipXFlag = sprite.flipX ? MegaSpriteConfig.flipXBitMask : 0;
-          final flipYFlag = sprite.flipY ? MegaSpriteConfig.flipYBitMask : 0;
-          final effectBits = (sprite.effect.value & 0x07)
-              << MegaSpriteConfig.effectBitShift;
-
-          pixels[pixelBase + 8] = atlasWidth & 0xFF;
-          pixels[pixelBase + 9] =
-              ((atlasWidth >> 8) & 0x1F) | rotationFlag | flipXFlag | flipYFlag;
-          pixels[pixelBase + 10] = atlasHeight & 0xFF;
-          pixels[pixelBase + 11] = ((atlasHeight >> 8) & 0x1F) | effectBits;
-
-          encodedCount++;
+  @pragma('vm:prefer-inline')
+  void _submit(
+    int index,
+    double left,
+    double top,
+    double right,
+    double bottom,
+    Rect source, {
+    required bool rotated,
+  }) {
+    final size = binner.cellSize;
+    // The common case needs neither clipping nor a multi-cell traversal.
+    // Positive comparisons also reject NaNs and infinite edges.
+    if (left >= 0 &&
+        top >= 0 &&
+        left < binner.canvasWidth &&
+        top < binner.canvasHeight &&
+        right > left &&
+        bottom > top) {
+      final cx = (left / size).toInt();
+      final cy = (top / size).toInt();
+      final ox = cx * size;
+      final oy = cy * size;
+      if (right <= ox + size && bottom <= oy + size) {
+        final cell = cy * binner.gridColumns + cx;
+        final slot = binner.reserveSingle(cell);
+        if (slot >= 0) {
+          _positions.write(
+            cell,
+            slot,
+            left - ox,
+            top - oy,
+            right - left,
+            bottom - top,
+            source,
+            rotated: rotated,
+          );
         }
-
-        actualCounts[cellIndex] = encodedCount;
+        return;
       }
     }
-
-    return pixels;
+    _positions
+      ..left = left
+      ..top = top
+      ..width = right - left
+      ..height = bottom - top
+      ..source = source
+      ..rotated = rotated;
+    binner.binBounds(
+      spriteIndex: index,
+      x0: left,
+      y0: top,
+      x1: right,
+      y1: bottom,
+      writer: _positions.writeCell,
+    );
   }
 
-  Uint8List encodeCellCountData(List<int> actualCounts) {
-    final pixels = _cellCountPixels;
-
-    for (var cellY = 0; cellY < binner.gridRows; cellY++) {
-      for (var cellX = 0; cellX < binner.gridColumns; cellX++) {
-        final cellIndex = cellY * binner.gridColumns + cellX;
-        final count = actualCounts[cellIndex];
-
-        final pixelBase = cellIndex * 4;
-        pixels[pixelBase] = count;
-        pixels[pixelBase + 1] = 0;
-        pixels[pixelBase + 2] = 0;
-        pixels[pixelBase + 3] = 255;
-      }
+  Uint8List _finish() {
+    final writer = _positions;
+    peak = 0;
+    for (var i = 0; i < counts.length; i++) {
+      final count = binner.getCellCount(i);
+      counts[i] = count;
+      writer.words[i] = _nativeWord(0xff000000 | count);
+      if (count > peak) peak = count;
     }
-
-    return pixels;
+    return writer.words.buffer.asUint8List(0, counts.length * height * 4);
   }
+}
+
+/// The first texel always contains cell-relative XY. Single-texel slots
+/// use the other two channels for atlas XY. Longer slots store destination
+/// WH there and use a separate texel for 16-bit atlas coordinates.
+final class _PositionWriter {
+  _PositionWriter(this._stride)
+      : words = Uint32List(
+          _stride *
+              SpriteTextureLayout.full.rowsFor(
+                MegaSpriteConfig.maxSpritesPerCell,
+              ),
+        );
+
+  final int _stride;
+  final Uint32List words;
+  SpriteTextureLayout layout = SpriteTextureLayout.full;
+
+  // Only the general multi-cell traversal needs to retain these fields.
+  double left = 0;
+  double top = 0;
+  double width = 0;
+  double height = 0;
+  Rect source = Rect.zero;
+  bool rotated = false;
+
+  // Cache the tear-off once for the multi-cell path.
+  late final SpriteCellWriter writeCell = _writeCell;
+
+  void _writeCell(int cell, int slot, int originX, int originY) => write(
+        cell,
+        slot,
+        left - originX,
+        top - originY,
+        width,
+        height,
+        source,
+        rotated: rotated,
+      );
+
+  @pragma('vm:prefer-inline')
+  void write(
+    int cell,
+    int slot,
+    double dx,
+    double dy,
+    double w,
+    double h,
+    Rect src, {
+    required bool rotated,
+  }) {
+    const offset = MegaSpriteConfig.signedByteOffset;
+    final x = (dx + offset).toInt().clamp(0, 255);
+    final y = (dy + offset).toInt().clamp(0, 255);
+    final step = layout.slotRows;
+    final base = cell + _stride * (1 + slot * step);
+    if (step == 1) {
+      words[base] = _nativeWord(
+        x | (y << 8) | (src.left.toInt() << 16) | (src.top.toInt() << 24),
+      );
+      return;
+    }
+    final size = ((w.toInt() & 0xff) << 16) | ((h.toInt() & 0xff) << 24);
+    words[base] = _nativeWord(size | x | (y << 8));
+    words[base + _stride] = _nativeWord(
+      (src.left.toInt() & 0xffff) | ((src.top.toInt() & 0xffff) << 16),
+    );
+    if (step == 2) return;
+    const mask = MegaSpriteConfig.maxAtlasDimension;
+    words[base + 2 * _stride] = _nativeWord(
+      (src.width.toInt() & mask) |
+          (rotated ? MegaSpriteConfig.rotationBitMask << 8 : 0) |
+          ((src.height.toInt() & mask) << 16),
+    );
+  }
+}
+
+// Typed lists use host byte order. Each shader texel is always R, G, B, A.
+@pragma('vm:prefer-inline')
+int _nativeWord(int rgba) {
+  if (Endian.host == Endian.little) return rgba;
+  return ((rgba & 0xff) << 24) |
+      ((rgba & 0xff00) << 8) |
+      ((rgba & 0xff0000) >> 8) |
+      ((rgba & 0xff000000) >> 24);
 }
