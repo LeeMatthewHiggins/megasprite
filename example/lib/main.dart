@@ -2,17 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:megasprite_example/atlas_round_trip.dart';
 import 'package:megasprite_example/drop_demo.dart';
 import 'package:megasprite_example/idea_gallery.dart';
+import 'package:megasprite_example/pocket_rally.dart';
 import 'package:megasprite_example/quick_start.dart';
 import 'package:megasprite_example/ring_miner.dart';
 import 'package:megasprite_example/shadow_grid.dart';
 import 'package:megasprite_example/stack_lab.dart';
 
-void main() => runApp(const MegaSpriteExampleApp());
+void main() => runApp(
+      MegaSpriteExampleApp(initialIdea: Uri.base.queryParameters['idea']),
+    );
 
 /// The example gallery. The demos also have standalone entry points.
 class MegaSpriteExampleApp extends StatelessWidget {
   /// Runs offline using generated art or local files.
-  const MegaSpriteExampleApp({super.key});
+  const MegaSpriteExampleApp({this.initialIdea, super.key});
+
+  /// Optional experiment selected by the web gallery's `?idea=` parameter.
+  final String? initialIdea;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -26,7 +32,7 @@ class MegaSpriteExampleApp extends StatelessWidget {
             brightness: Brightness.dark,
           ),
         ),
-        home: const _Gallery(),
+        home: ideaPage(initialIdea) ?? const _Gallery(),
       );
 }
 
@@ -65,6 +71,12 @@ class _Gallery extends StatelessWidget {
                   'assets/stacks.png',
                   semanticLabel:
                       'Stacked lighthouse, roadster and contour view',
+                ),
+                demo(
+                  Icons.sports_motorsports_rounded,
+                  'Pocket Rally',
+                  'Race four miniature cars across breakfast and art supplies.',
+                  const PocketRally(),
                 ),
                 demo(
                   Icons.rocket_launch_rounded,

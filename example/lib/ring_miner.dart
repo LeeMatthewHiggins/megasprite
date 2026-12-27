@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:dentity/dentity.dart' as ecs;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -420,6 +421,10 @@ class RingScene {
   /// Current simulation and controls.
   final RingFlight flight;
   final _effects = _Particles();
+
+  /// Live particles in draw order. Expired IDs can be reused by the next puff.
+  @visibleForTesting
+  Iterable<int> get particleIds => _effects._motion.view;
 
   /// Step both the flight and the gas, exhaust and mining effects.
   void advance(double seconds) {

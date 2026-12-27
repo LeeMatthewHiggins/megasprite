@@ -70,26 +70,12 @@ class StackView {
 /// Draw a reusable stack, with the origin at the centre of its bottom tile.
 class StackRenderer {
   /// The renderer owns the shader instance, the caller owns [sheets].
-  StackRenderer(this.sheets, FragmentProgram program)
-      : _shader = program.fragmentShader() {
+  StackRenderer(this.sheets, FragmentProgram program) {
     if (sheets.model.layers > 48) {
       throw UnsupportedError('The example shader supports 48 layers');
     }
-    _atlas = MegaSpriteAtlasPainter(sprites: _sprites, atlas: sheets.atlas);
-    final image = sheets.atlas.image;
-    _shader
-      ..setFloat(0, image.width.toDouble())
-      ..setFloat(1, image.height.toDouble())
-      ..setFloat(8, tileSize.toDouble())
-      ..setFloat(9, fieldSpread);
-    if (!kIsWeb) _bindSheets();
-    _paint.shader = _shader;
-  }
-
-  void _bindSheets() {
-    _shader
-      ..setImageSampler(0, sheets.atlas.image)
-      ..setImageSampler(1, sheets.field);
+    _painter =
+        SlicePainter(sheets.atlas, tileSize, program, field: sheets.field);
   }
 
   /// Compiled once and shared between renderers.
@@ -98,10 +84,7 @@ class StackRenderer {
 
   /// Slice colour and distance data.
   final StackSheets sheets;
-  final FragmentShader _shader;
-  final _paint = Paint()..isAntiAlias = false;
-  final _sprites = <Sprite>[];
-  late final MegaSpriteAtlasPainter _atlas;
+  late final SlicePainter _painter;
 
   /// Uses the same camera and back-to-front order for both rendering paths.
   void draw(Canvas canvas, StackView view, double yaw) {
@@ -109,36 +92,77 @@ class StackRenderer {
     if (view.layers < 1 || view.layers > model.layers) {
       throw RangeError.range(view.layers, 1, model.layers, 'layers');
     }
+    _painter.draw(canvas, view, yaw, view.lift(model));
+  }
+
+  /// Release both painters before releasing the sheets.
+  void dispose() => _painter.dispose();
+}
+
+/// Render bottom-up square tiles of any size, packed row-major.
+///
+/// The caller owns the atlas and optional distance field. An editable stack
+/// can render in atlas or plain mode without baking a new field on each cut.
+class SlicePainter {
+  /// One set of reusable resources for the lifetime of this atlas.
+  SlicePainter(this.atlas, this.tile, FragmentProgram program, {this.field})
+      : _shader = program.fragmentShader() {
+    _atlas = SpriteStackPainter(atlas: atlas, tileSize: tile);
+    final image = atlas.image;
+    _shader
+      ..setFloat(0, image.width.toDouble())
+      ..setFloat(1, image.height.toDouble())
+      ..setFloat(8, tile.toDouble())
+      ..setFloat(9, fieldSpread);
+    if (!kIsWeb) _bindSheets();
+    _paint.shader = _shader;
+  }
+
+  /// Colour slices shared by the atlas and shader paths.
+  final SpriteAtlas atlas;
+
+  /// Width of a square sprite.
+  final int tile;
+
+  /// Required by the distance-based styles.
+  final Image? field;
+
+  late final SpriteStackPainter _atlas;
+  final FragmentShader _shader;
+  final _paint = Paint()..isAntiAlias = false;
+
+  void _bindSheets() {
+    // The plain fragment path skips the second sampler, but Flutter still
+    // requires a valid image to occupy its slot.
+    _shader
+      ..setImageSampler(0, atlas.image)
+      ..setImageSampler(1, field ?? atlas.image);
+  }
+
+  /// Put the centre of the lowest visible slice at the origin.
+  void draw(Canvas canvas, StackView view, double yaw, double lift) {
     final angle = view.solo ? 0.0 : yaw;
     final pitch = view.solo ? 1.0 : view.pitch;
-    final lift = view.lift(model);
     final top = view.layers - 1;
     final bottom = view.solo ? top : 0;
-    final c = math.cos(angle);
-    final s = math.sin(angle);
-    const half = tileSize / 2;
     if (view.style == StackStyle.atlas) {
-      // Undo the shared camera rotation for each vertical translation.
-      _sprites.clear();
-      for (var z = bottom; z <= top; z++) {
-        final dy = -(z - bottom) * lift / pitch;
-        _sprites.add(
-          Sprite(
-            rect:
-                Rect.fromLTWH(s * dy - half, c * dy - half, half * 2, half * 2),
-            sourceRect: sourceTile(z),
-          ),
-        );
-      }
-      canvas
-        ..save()
-        ..scale(1, pitch)
-        ..rotate(angle);
-      _atlas.paint(canvas, Size.zero);
-      canvas.restore();
+      _atlas.paint(
+        canvas,
+        layers: top - bottom + 1,
+        firstLayer: bottom,
+        yaw: angle,
+        pitch: pitch,
+        lift: lift,
+      );
       return;
     }
 
+    final c = math.cos(angle);
+    final s = math.sin(angle);
+    final half = tile / 2;
+    if (view.style != StackStyle.plain && field == null) {
+      throw StateError('This style requires a distance field.');
+    }
     _shader
       ..setFloat(2, c)
       ..setFloat(3, s)

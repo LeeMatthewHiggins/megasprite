@@ -53,6 +53,21 @@ _Run _fly(RingFlight flight) {
 }
 
 void main() {
+  test('960-body ECS replay matches the recorded pre-migration flight', () {
+    // example/tool/ring_results/bracket-a.jsonl, 480 fixed steps.
+    final flight = benchmarkFlight(960);
+    final result = _fly(flight);
+    expect(flight.world.frameCount, 480);
+    expect(flight.world.worldTime, const Duration(seconds: 4));
+    expect(result.low, 955);
+    expect(result.high, 964);
+    expect(result.mean, closeTo(959.2270833333333, 1e-9));
+    expect(result.travel, closeTo(496.72236815458797, 1e-7));
+    expect(result.strikes, 38);
+    expect(result.splits, 5);
+    expect(flight.cargo.values.reduce((a, b) => a + b), 2852);
+  });
+
   test('stock run holds both buttons from the normal starting pose', () {
     final control = RingFlight()
       ..thrust = true

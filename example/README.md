@@ -1,11 +1,12 @@
 # MegaSprite examples
 
-Run the gallery from this directory with `flutter pub get` and `flutter run`. Ring Miner, Idea gallery, Shadow grid, Orbit, Stack lab and Pack and reload generate their own artwork. The drop target needs a desktop that accepts file drops.
+Run the gallery from this directory with `flutter pub get` and `flutter run`. Pocket Rally, Ring Miner, Idea gallery, Shadow grid, Orbit, Stack lab and Pack and reload generate their own artwork. The drop target needs a desktop that accepts file drops.
 
 ![The Beacon and Roadster stacks with shaded edges and a translucent contour view](assets/stacks.png)
 
 | Entry point | What to try |
 | --- | --- |
+| [Pocket Rally](lib/pocket_rally.dart) | [Race miniature cars](#pocket-rally) across a breakfast table or an art desk. Switch on night mode to see the headlights and shadows. |
 | [Ring Miner](lib/ring_miner.dart) | [Fly through a planetary ring](#ring-miner) and cut spinning asteroids to collect ice, gold and amethyst. [Measure the cost of lighting and shadows](tool/RING.md) during flight. |
 | [Idea gallery](lib/idea_gallery.dart) | [Explore twelve effects](../doc/idea-gallery.md) including a springy lighthouse and a destructible arch. [Compare moving and baked lights](tool/LIGHT_PROFILE.md) on the same scene. |
 | [Stack materials](../doc/stack-materials.md) | Open `?idea=pbr` or choose **Shadow play → Material**. Tap a surface to edit its finish, compare shading and apply a material across selected layers. |
@@ -22,6 +23,7 @@ Run the gallery from this directory with `flutter pub get` and `flutter run`. Ri
 Launch any example directly.
 
 ```sh
+flutter run -t lib/pocket_rally.dart
 flutter run -t lib/ring_miner.dart
 flutter run -t lib/idea_gallery.dart
 flutter run -t lib/shadow_grid.dart
@@ -31,11 +33,74 @@ flutter run -t lib/atlas_round_trip.dart
 flutter run -t lib/drop_demo.dart
 ```
 
+## Pocket Rally
+
+![Four miniature cars on the starting grid between pancakes, eggs and coffee](../doc/pocket-rally.png)
+
+Run `flutter run -d macos -t lib/pocket_rally.dart` or select **Pocket Rally** in the gallery. Drag the starting grid to orbit and tilt the camera. Pick a car, choose **Breakfast Bend** or **Studio Sprint** and race three rivals over three laps.
+
+Try the red Comet. Turn early and keep the power on. The nose points into the bend while the back slides out. Straighten the wheel or tap the opposite direction to catch the slide. Compare the Dart's high speed on clean tarmac with the Summit's traction off the road. Use the handbrake to push the Dune into a tighter slide. Tyre marks last 25 seconds so you can compare your line on the next lap.
+
+| Action | Keys |
+| --- | --- |
+| Change car or track on the grid | **←** / **→** for the car, **T** for the track |
+| Start | **Enter** or **Space** |
+| Accelerate and steer | **W A D** or **↑ ← →** |
+| Brake, then reverse | **S** or **↓** |
+| Handbrake | **Space** |
+| Return to the last checkpoint | **R** |
+| Toggle daylight and night | **L** |
+| Pause or resume | **P** or **Esc** |
+
+On touchscreens, tap the car or circuit to change it. Press **Race** and hold the throttle and steering controls together. Use **Back to grid** in the pause menu to try another combination.
+
+The [simulation](lib/pocket_rally/race.dart) runs at 120 fixed steps per second. A Dentity `WorldBuilder` registers the car bodies and drivers. Three systems run in order.
+
+1. Driving applies engine, brake and tyre forces with separate front and rear slip.
+2. The contact system reads the live `Racer` column. Every car is solid, even if it has no driver.
+3. Timing checks the gates in sequence so recovery and shortcuts cannot grant free laps.
+
+Driving and timing each reuse a `query2<Racer, _Driver>()` to visit every car with its driver. The [courses](lib/pocket_rally/course.dart) supply the racing line, obstacles and low-grip patches.
+
+The four original [car models](lib/pocket_rally/models.dart) use 24 slices each. The [car shader](shaders/pocket_car.frag) uses the stack gallery's first-surface lookup and shadow rays with baked normals and ambient occlusion. It tests direct sunlight and one nearby facing headlight per car. The [renderer](lib/pocket_rally/art.dart) approximates occluders in the headlight beams with circles.
+
+All twelve [tabletop models](lib/pocket_rally/props.dart) have 6 to 32 different horizontal sections. The [Dart renderer](lib/pocket_rally/prop_stacks.dart) uses MegaSprite's [SpriteStackPainter](../doc/stacking.md#project-a-stack-in-dart) to turn the slices with the camera and project the sun shadows. It caches the floor, road and sun shadows once per course. Headlights brighten nearby props at night. Physics uses circular contact footprints.
+
+![Breakfast and studio objects projected from their sprite stacks](../doc/pocket-props.png)
+
+Run the handling, collision, AI, model and game controls tests or regenerate the preview.
+
+```sh
+flutter test test/pocket*_test.dart
+flutter test --dart-define=RALLY_PREVIEW=../doc/pocket-rally.png test/pocket_rally_test.dart
+flutter test --dart-define=PROP_PREVIEW=../doc/pocket-props.png test/pocket_prop_stacks_test.dart
+```
+
+## Dentity in the two games
+
+The example app uses [Dentity 2.0](https://pub.dev/packages/dentity). The MegaSprite library has no ECS dependency. Run both game suites from the `example` directory.
+
+```sh
+flutter pub get
+flutter test test/pocket*_test.dart
+flutter test test/ring*_test.dart
+```
+
+To test local changes to Dentity, create an ignored `example/pubspec_overrides.yaml` with a path relative to this directory and rerun `flutter pub get`.
+
+```yaml
+dependency_overrides:
+  dentity:
+    path: ../../../dentity
+```
+
+Adjust the path for your checkout. Removing the override and running `flutter pub get` restores the published dependency.
+
 ## Ring Miner
 
 ![The mining tug firing its laser into an ice-veined asteroid in the rings of the Glass Giant](../doc/ring-miner.png)
 
-Choose **Ring Miner** in the gallery or run `flutter run -d chrome -t lib/ring_miner.dart` from this directory. For your first cut, aim at the turquoise vein just above and to the right of the ship. Hold the beam steady until the rock splits. Each piece can be mined again. The hold counts the mineral voxels removed by the beam.
+Choose **Ring Miner** in the gallery or run `flutter run -d macos -t lib/ring_miner.dart` from this directory. For your first cut, aim at the turquoise vein just above and to the right of the ship. Hold the beam steady until the rock splits. Each piece can be mined again. The hold counts the mineral voxels removed by the beam.
 
 | Action | Control |
 | --- | --- |
@@ -51,6 +116,12 @@ On touchscreens, drag to aim and hold the thrust or laser pad with another finge
 The [simulation](lib/ring/simulation.dart) advances in 1/120 second steps in a 2D frame moving with the ring. Thrust changes velocity along the nose of the ship. Turning while coasting preserves momentum. The belt has inner and outer boundaries, and collisions can change a rock's drift and spin.
 
 The [tug](lib/ring/ship.dart) and [asteroids](lib/ring/rock.dart) each use 18 horizontal sprite slices. The laser removes columns through the full depth of a rock. A four-neighbour search finds disconnected pieces, each with its own centre of mass and the original mineral deposits. The [renderer](lib/ring/art.dart) shares uncut models and uploads only changed stacks. The [sky shader](shaders/ring_sky.frag) draws the giant and its rings. [Particles](lib/ring/effects.dart) add engine exhaust, gas and mining debris.
+
+The [flight world](lib/ring/simulation.dart) owns one `MiningTug` and a `Boulder` per asteroid. Propulsion, drift, contacts and the cutter run in that order. A cut removes the parent and commits the new fragments before the renderer receives the strike callback. The renderer reads a committed view of the belt, so drawing never triggers a pending spawn.
+
+A separate world in [effects.dart](lib/ring/effects.dart) moves exhaust, gas, ore and debris with `packedQuery2` and `addScaled(seconds)`. The lifetime pass expires particles in emission order.
+
+The [960-body replay](test/ring_benchmark_flight_test.dart) checks travel, population, ore yield and split counts against the flight recorded before the Dentity migration.
 
 ### Lighting the cut
 

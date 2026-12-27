@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:megasprite_example/ring/art.dart';
 import 'package:megasprite_example/ring/benchmark_flight.dart';
+import 'package:megasprite_example/ring/rock.dart';
 import 'package:megasprite_example/ring/simulation.dart';
 import 'package:megasprite_example/ring_miner.dart';
 
@@ -61,6 +62,32 @@ Future<void> _previewFonts() async {
 }
 
 void main() {
+  test('particle motion expires bursts and recycles IDs without stale effects',
+      () {
+    final flight = RingFlight()..rocks.clear();
+    final scene = RingScene(flight, (_) {});
+    final particles = scene.particleIds;
+    expect(particles, isEmpty);
+
+    flight.onCollision!(flight.position);
+    flight.onStrike!((at: flight.position, ores: {Ore.ice: 1}, split: true));
+    scene.advance(0);
+    // 12 collision sparks, 39 split sparks, 6 ice chips, 15 gas, 2 jets.
+    expect(particles, hasLength(74));
+    final first = particles.toSet();
+    expect(first, hasLength(74));
+
+    for (var i = 0; i < 20; i++) {
+      scene.advance(.1);
+    }
+    // Only five pairs of idle puffs can survive for .42 s.
+    expect(particles, hasLength(10));
+    expect(particles.toSet(), hasLength(10));
+    expect(first.containsAll(particles), isTrue);
+    expect(flight.rocks, isEmpty);
+    expect(flight.cargo.values, everyElement(0));
+  });
+
   const comparison = String.fromEnvironment('RING_BENCH_PREVIEW');
   if (comparison.isNotEmpty) {
     TestWidgetsFlutterBinding.ensureInitialized();

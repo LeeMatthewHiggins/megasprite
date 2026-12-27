@@ -1,12 +1,30 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:megasprite_example/atlas_round_trip.dart';
+import 'package:megasprite_example/idea_gallery.dart';
+import 'package:megasprite_example/ideas/scene.dart';
 import 'package:megasprite_example/main.dart';
+import 'package:megasprite_example/shadow_grid.dart';
 
 void main() {
-  testWidgets('Gallery links to all seven demos', (tester) async {
+  test('web experiment links select the documented presets', () {
+    IdeaGallery gallery(String name) => ideaPage(name)! as IdeaGallery;
+    expect(ideaPage(null), isNull);
+    expect(ideaPage('unknown'), isNull);
+    expect(gallery('jelly').initialIdea, Idea.jelly);
+    expect(gallery('lights').showAllLights, isTrue);
+    expect(gallery('tiled').showTiledLights, isTrue);
+    expect(gallery('cuts').showCutDemo, isTrue);
+    expect(gallery('pbr').showMaterials, isTrue);
+    expect(gallery('reflections').showReflections, isTrue);
+    expect((ideaPage('pan')! as ShadowGridPage).autoPan, isTrue);
+    expect((ideaPage('grid')! as ShadowGridPage).autoPan, isFalse);
+  });
+
+  testWidgets('Gallery links to all eight demos', (tester) async {
     await tester.pumpWidget(const MegaSpriteExampleApp());
     for (final name in [
       'MegaSprite',
+      'Pocket Rally',
       'Ring Miner',
       'Idea gallery',
       'Shadow grid',

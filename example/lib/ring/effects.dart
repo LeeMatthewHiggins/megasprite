@@ -20,36 +20,112 @@ void _glow(Canvas c, Offset point, double radius, Color color) {
   );
 }
 
-class _Particle {
+// The packed coordinates move together. Lifetime and drawing properties
+// stay on the particle so the painter can read them in emission order.
+class _Particle extends ecs.Vector2Component {
   _Particle(
-    this.pos,
-    this.drift,
+    super.x,
+    super.y,
     this.color,
     this.duration,
     this.width, {
     this.gas = false,
     this.collect = false,
   });
-  Offset pos;
-  final Offset drift;
+
   final Color color;
   final double duration;
   final double width;
   final bool gas;
   final bool collect;
   double age = 0;
+
+  @override
+  _Particle clone() =>
+      _Particle(x, y, color, duration, width, gas: gas, collect: collect)
+        ..age = age;
+}
+
+class _ParticleVelocity extends ecs.Vector2Component {
+  _ParticleVelocity(super.x, super.y);
+
+  @override
+  _ParticleVelocity clone() => _ParticleVelocity(x, y);
+}
+
+class _ParticleMotion extends ecs.System {
+  late final _movement = world.packedQuery2<_Particle, _ParticleVelocity>(
+    autoFlush: false,
+  );
+  late final particles = world.column<_Particle>();
+  ecs.EntityView get view => _movement.entities;
+
+  double _seconds = 0;
+
+  void advance(double seconds) {
+    // Keep the same unrounded 1/120 s motion as the flight. Rounding each
+    // tick to 8,333 µs would leave some .65 s plumes alive one extra frame.
+    _seconds = seconds;
+    world.process(
+      delta: Duration(
+        microseconds: (seconds * Duration.microsecondsPerSecond).round(),
+      ),
+    );
+  }
+
+  @override
+  void process(Duration delta) {
+    _movement.addScaled(_seconds);
+    for (final id in view) {
+      final p = particles[id]!..age += _seconds;
+      if (p.age >= p.duration) world.destroyEntity(id);
+    }
+  }
 }
 
 // Keep particle simulation separate from the fixed-step rigid bodies. The
 // deterministic geology and cargo never depend on a frame's particle count.
 class _Particles {
+  _Particles() {
+    final builder = ecs.WorldBuilder()
+      ..register<_Particle>(storage: ecs.PackedVector2List<_Particle>.new)
+      ..register<_ParticleVelocity>(
+        storage: ecs.PackedVector2List<_ParticleVelocity>.new,
+      );
+    _world = builder.build(systems: [_motion]);
+  }
+
+  final _motion = _ParticleMotion();
+  late final ecs.World _world;
   final _random = math.Random(13);
-  final _cloud = <_Particle>[];
   final _flashes = <Ore, double>{};
   double _untilPuff = 0;
   double _pulse = 0;
   Offset _origin = Offset.zero;
   bool _split = false;
+
+  void _emit(
+    Offset at,
+    Offset velocity,
+    Color color,
+    double duration,
+    double width, {
+    bool gas = false,
+    bool collect = false,
+  }) {
+    _world.createEntity([
+      _Particle(
+        at.dx,
+        at.dy,
+        color,
+        duration,
+        width,
+        gas: gas,
+        collect: collect,
+      ),
+      _ParticleVelocity(velocity.dx, velocity.dy),
+    ]);
+  }
 
   void collision(Offset at) {
     _spray(at, _amber, 12);
@@ -61,15 +137,13 @@ class _Particles {
         _random.nextDouble() * math.pi * 2,
         32 + _random.nextDouble() * 151,
       );
-      _cloud.add(
-        _Particle(
-          at,
-          v,
-          color,
-          .34 + _random.nextDouble() * .36,
-          collect ? 4.5 : 1.2 + _random.nextDouble() * 2,
-          collect: collect,
-        ),
+      _emit(
+        at,
+        v,
+        color,
+        .34 + _random.nextDouble() * .36,
+        collect ? 4.5 : 1.2 + _random.nextDouble() * 2,
+        collect: collect,
       );
     }
   }
@@ -87,18 +161,16 @@ class _Particles {
     }
     final gas = strike.ores.containsKey(Ore.ice);
     for (var i = 0; i < (_split ? 15 : 5); i++) {
-      _cloud.add(
-        _Particle(
-          strike.at,
-          Offset.fromDirection(
-            _random.nextDouble() * math.pi * 2,
-            25 + _random.nextDouble() * 60,
-          ),
-          gas ? _aqua : const Color(0xffd0a1aa),
-          .5 + _random.nextDouble() * .5,
-          16 + _random.nextDouble() * 20,
-          gas: true,
+      _emit(
+        strike.at,
+        Offset.fromDirection(
+          _random.nextDouble() * math.pi * 2,
+          25 + _random.nextDouble() * 60,
         ),
+        gas ? _aqua : const Color(0xffd0a1aa),
+        .5 + _random.nextDouble() * .5,
+        16 + _random.nextDouble() * 20,
+        gas: true,
       );
     }
   }
@@ -106,12 +178,9 @@ class _Particles {
   void advance(double dt, RingFlight flight) {
     _pulse -= dt;
     _flashes.updateAll((_, value) => value - dt);
-    _cloud.removeWhere((p) {
-      p
-        ..age += dt
-        ..pos += p.drift * dt;
-      return p.age >= p.duration;
-    });
+    // Impacts emitted during flight move this frame. The new exhaust starts
+    // at the nozzles after motion and is visible immediately at age zero.
+    _motion.advance(dt);
     _untilPuff -= dt;
     if (_untilPuff > 0) return;
     _untilPuff = flight.thrust ? .014 : .082;
@@ -122,28 +191,25 @@ class _Particles {
       final v = flight.velocity +
           rotate(-axis, spread * .4) *
               (flight.thrust ? 180 + _random.nextDouble() * 100 : 45.0);
-      _cloud.add(
-        _Particle(
-          pos,
-          v,
-          const Color(0xff5f8dea),
-          flight.thrust ? .65 : .42,
-          flight.thrust ? 30 : 13,
-          gas: true,
-        ),
+      _emit(
+        pos,
+        v,
+        const Color(0xff5f8dea),
+        flight.thrust ? .65 : .42,
+        flight.thrust ? 30 : 13,
+        gas: true,
       );
       if (flight.thrust) {
-        _cloud.add(
-          _Particle(
-            pos,
-            flight.velocity + rotate(-axis, -spread * .34) * 340,
-            _aqua,
-            .21 + _random.nextDouble() * .12,
-            2.4,
-          ),
+        _emit(
+          pos,
+          flight.velocity + rotate(-axis, -spread * .34) * 340,
+          _aqua,
+          .21 + _random.nextDouble() * .12,
+          2.4,
         );
       }
     }
+    _world.flushEntityQueues();
   }
 
   void dust(Canvas c, RingFlight flight, Rect view) {
@@ -192,9 +258,11 @@ class _Particles {
 
   void paint(Canvas canvas, RingFlight flight) {
     final paint = Paint()..isAntiAlias = false;
-    for (final p in _cloud) {
+    for (final id in _motion.view) {
+      final p = _motion.particles[id]!;
       final t = p.age / p.duration;
-      final a = _project(p.pos - flight.position);
+      final a =
+          Offset(p.x - flight.position.dx, (p.y - flight.position.dy) * pitch);
       final pos = p.collect ? a * (1 - t * t * t) : a;
       if (p.gas) {
         final r = (p.width * (.32 + .68 * t)).roundToDouble();
