@@ -1,3 +1,11 @@
+## Unreleased
+
+- Add Pocket Rally with two tabletop tracks and use Dentity 2.0 in both games. Pocket Rally uses typed queries for driving and timing. Ring Miner uses packed particle data.
+- Add `SpriteStackPainter` for projecting square slices in a single atlas draw. Atlas painters now accept a filter quality and still default to nearest-neighbour sampling.
+- Build atlases and slice sprite sheets with the shared Dart pipeline, the CLI or Atlas Creator. Edit animation timelines and export frame durations and loop modes with the atlas.
+- Play animations across atlas pages with `AnimatedSprite` and `AnimatedSpriteController`. Preserve fractional milliseconds between ticks and reject nonpositive frame durations.
+- Support the documented `?idea=` links in both gallery entry points. The gallery and editor require Flutter 3.27 or newer.
+
 ## 0.2.0
 
 ### Rendering

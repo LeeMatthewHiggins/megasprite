@@ -6,6 +6,34 @@ The [stack materials experiment](stack-materials.md) adds an independent materia
 
 [Stack lab](../example/lib/stack_lab.dart) draws a 48-slice lighthouse and a 32-slice rally car. Rotate the model, increase the spacing, then solo a slice. In **Field**, the warm side of the ivory boundary lies inside the shape. Switch to **Contour** and turn solo off to see the edges of the lower layers through the upper ones.
 
+## Project a stack in Dart
+
+The [public stack painter](../lib/src/sprite_stack_painter.dart) places square tiles from a row-major `SpriteAtlas` in one `MegaSpriteAtlasPainter` draw. The tile at index zero is the base. Cache the painter for as long as the model is in use.
+
+```dart
+import 'dart:math' as math;
+import 'dart:ui';
+import 'package:megasprite/megasprite.dart';
+
+void drawModel(Canvas canvas, SpriteStackPainter stack, Offset centre,
+    double yaw, double pitch) {
+  canvas.save();
+  canvas.translate(centre.dx, centre.dy);
+  stack.paint(
+    canvas,
+    layers: 24,
+    yaw: yaw,
+    pitch: pitch,
+    lift: math.sqrt(1 - pitch * pitch),
+  );
+  canvas.restore();
+}
+```
+
+For 24 tightly packed 96 × 96 tiles, use `SpriteStackPainter(atlas: atlas, tileSize: 96)`. The example uses one source pixel of physical height per slice. Multiply `lift` by the desired height for thicker layers. A pitch of 1 is a top view. Smaller positive values reveal the sides. To inspect one tile, pass its zero-based index as `firstLayer` and set `layers` to 1.
+
+[Pocket Rally](../example/lib/pocket_rally/prop_stacks.dart) uses this painter for scenery and projects the same slices along the sun to cache ground shadows. It shares one sheet per kind of prop and caches a projection for each placement. A transparent margin permits smooth sampling with `filterQuality: FilterQuality.low`. Dispose every painter before disposing its shared atlas.
+
 ## Data and cost
 
 1. [Beacon](../example/lib/stacks/beacon.dart) and [Roadster](../example/lib/stacks/roadster.dart) draw original, opaque cross sections into 96 × 96 tiles. Layer zero touches the ground. [StackSheets](../example/lib/stacks/sheets.dart) packs the tiles in rows of eight.

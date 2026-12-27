@@ -75,6 +75,24 @@ void main() {
         expect(map['copy']!.trimOffsetX, 2);
       });
 
+      test('renders translucent colors with premultiplied alpha', () async {
+        final result = await _build(
+          [
+            await _sprite('translucent', 1, 1, color: 0x80ff0000),
+          ],
+          stream,
+        );
+        addTearDown(result.dispose);
+        final page = result.pages.single;
+        final packed = page.packedSprites.single;
+        final pageBytes = (await page.image.toByteData())!;
+        final frameBytes = (await packed.frame.trimmedImage.toByteData())!;
+        final start = (packed.y * page.width + packed.x) * 4;
+        const expected = [128, 0, 0, 128];
+        expect(Uint8List.sublistView(pageBytes, start, start + 4), expected);
+        expect(Uint8List.sublistView(frameBytes), expected);
+      });
+
       test('different pixels with the same hash remain distinct', () async {
         // These two opaque colors have identical 31-based pixel hashes.
         final result = await _build(

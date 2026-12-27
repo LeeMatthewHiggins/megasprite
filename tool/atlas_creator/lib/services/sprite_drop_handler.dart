@@ -82,11 +82,10 @@ class SpriteDropHandler {
 
       for (final file in archive) {
         if (file.isFile && isImageFile(file.name.toLowerCase())) {
-          final imageBytes = file.content;
           entries.add(
             SpriteEntry(
               identifier: _buildIdentifier(file.name, folderPrefix),
-              bytes: imageBytes,
+              bytes: file.content,
             ),
           );
         }

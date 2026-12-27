@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:megasprite/src/builder/pixel_compositor.dart';
 import 'package:megasprite/src/models/trim_rect.dart';
 import 'package:megasprite/src/texture_buffer.dart';
 import 'package:megasprite/src/utils/megasprite_exception.dart';
@@ -83,19 +84,16 @@ class ImageTrimmer {
   ) async {
     final rotatedPixels = Uint8List(width * height * PixelUtils.bytesPerPixel);
 
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        final srcIndex = (y * width + x) * PixelUtils.bytesPerPixel;
-        final dstX = height - 1 - y;
-        final dstY = x;
-        final dstIndex = (dstY * height + dstX) * PixelUtils.bytesPerPixel;
-
-        rotatedPixels[dstIndex] = pixels[srcIndex];
-        rotatedPixels[dstIndex + 1] = pixels[srcIndex + 1];
-        rotatedPixels[dstIndex + 2] = pixels[srcIndex + 2];
-        rotatedPixels[dstIndex + 3] = pixels[srcIndex + 3];
-      }
-    }
+    PixelCompositor.blit(
+      target: rotatedPixels,
+      targetWidth: height,
+      source: pixels,
+      sourceWidth: width,
+      sourceHeight: height,
+      x: 0,
+      y: 0,
+      rotated: true,
+    );
 
     return createImageFromPixels(rotatedPixels, height, width);
   }

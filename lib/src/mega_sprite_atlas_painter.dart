@@ -29,9 +29,16 @@ class MegaSpriteAtlasPainter extends CustomPainter {
   MegaSpriteAtlasPainter({
     required this.sprites,
     required this.atlas,
+    this.filterQuality = FilterQuality.none,
     this.onBeforePaint,
     super.repaint,
-  });
+  }) {
+    _paint.filterQuality = filterQuality;
+  }
+
+  /// Defaults to nearest-neighbour sampling for pixel art. Leave a border
+  /// around each sprite when enabling filtering to avoid atlas edge bleed.
+  final FilterQuality filterQuality;
 
   static const double _rotationAngle = -math.pi / 2;
   static final double _rotationCos = math.cos(_rotationAngle);
@@ -134,6 +141,8 @@ class MegaSpriteAtlasPainter extends CustomPainter {
       _clonedImage?.dispose();
       _clonedImage = null;
     }
-    return oldDelegate.sprites != sprites || oldDelegate.atlas != atlas;
+    return oldDelegate.sprites != sprites ||
+        oldDelegate.atlas != atlas ||
+        oldDelegate.filterQuality != filterQuality;
   }
 }

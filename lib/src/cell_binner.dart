@@ -116,6 +116,10 @@ class SpriteCellBinner {
         y1: rect.bottom,
       );
 
+  @pragma('vm:prefer-inline')
+  static bool _validRange(double start, double end) =>
+      start.isFinite && end.isFinite && start < end;
+
   /// Supply [writer] for direct packing, or omit it to populate [cellBins].
   bool binBounds({
     required int spriteIndex,
@@ -125,12 +129,7 @@ class SpriteCellBinner {
     required double y1,
     SpriteCellWriter? writer,
   }) {
-    if (!x0.isFinite ||
-        !x1.isFinite ||
-        !y0.isFinite ||
-        !y1.isFinite ||
-        x0 >= x1 ||
-        y0 >= y1) {
+    if (!_validRange(x0, x1) || !_validRange(y0, y1)) {
       if (trackCoverage) _invalid++;
       return false;
     }
@@ -151,6 +150,31 @@ class SpriteCellBinner {
     final endX = (right / cellSize).ceil();
     final endY = (bottom / cellSize).ceil();
 
+    final missed = _writeCells(spriteIndex, writer, minX, minY, endX, endY);
+    final total = (endX - minX) * (endY - minY);
+    if (trackCoverage) _recordCoverage(missed, total);
+    return missed != total;
+  }
+
+  void _recordCoverage(int missed, int total) {
+    if (missed == 0) {
+      _complete++;
+    } else if (missed == total) {
+      _dropped++;
+    } else {
+      _partial++;
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  int _writeCells(
+    int spriteIndex,
+    SpriteCellWriter? writer,
+    int minX,
+    int minY,
+    int endX,
+    int endY,
+  ) {
     var missed = 0;
     for (var cy = minY; cy < endY; cy++) {
       for (var cx = minX; cx < endX; cx++) {
@@ -166,15 +190,6 @@ class SpriteCellBinner {
       }
     }
 
-    if (missed == 0) {
-      if (trackCoverage) _complete++;
-      return true;
-    }
-    if (missed == (endX - minX) * (endY - minY)) {
-      if (trackCoverage) _dropped++;
-      return false;
-    }
-    if (trackCoverage) _partial++;
-    return true;
+    return missed;
   }
 }

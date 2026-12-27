@@ -1,9 +1,8 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:archive/archive.dart';
 import 'package:megasprite/src/atlas/atlas_result.dart';
+import 'package:megasprite/src/serialization/atlas_archive.dart';
 import 'package:megasprite/src/serialization/atlas_serializer.dart';
 import 'package:megasprite/src/utils/megasprite_exception.dart';
 
@@ -30,31 +29,20 @@ class ZipAtlasExporter {
   /// ownership of its images. A round trip through the ZIP loader requires
   /// at least one page and a JSON [format].
   Future<Uint8List> export(AtlasResult result) async {
-    final archive = Archive();
     final serializer = AtlasSerializer.create(format);
+    final metadata = serializer.serialize(result, imageBaseName);
 
-    final metadata = utf8.encode(serializer.serialize(result, imageBaseName));
-    archive.addFile(
-      ArchiveFile(
-        'atlas.${serializer.fileExtension}',
-        metadata.length,
-        metadata,
-      ),
-    );
-
-    for (var i = 0; i < result.pages.length; i++) {
-      final page = result.pages[i];
-      final pngBytes = await _encodePng(page.image);
-      archive.addFile(
-        ArchiveFile(
-          '$imageBaseName$i.png',
-          pngBytes.length,
-          pngBytes,
-        ),
-      );
+    final pageImages = <Uint8List>[];
+    for (final page in result.pages) {
+      pageImages.add(await _encodePng(page.image));
     }
 
-    return ZipEncoder().encodeBytes(archive);
+    return AtlasArchive.encode(
+      metadata: metadata,
+      metadataExtension: serializer.fileExtension,
+      pageImages: pageImages,
+      imageBaseName: imageBaseName,
+    );
   }
 
   Future<Uint8List> _encodePng(ui.Image image) async {

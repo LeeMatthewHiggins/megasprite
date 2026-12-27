@@ -4,6 +4,8 @@ The [benchmark](../lib/ring_benchmark.dart) replays a flight through [Ring Miner
 
 ## Measurements
 
+These recorded flights predate the move to Dentity for the ship, asteroid simulation, cutting and particle updates. The [960-body regression](../test/ring_benchmark_flight_test.dart) checks the simulation against the original flight. Rerun the flight benchmark before using these numbers to estimate frame times for the current build.
+
 **About 959 visible asteroids and fragments** was the highest tested load to hold 120 Flutter paints/s on both passes with the laser, thrusters and shadows active. This was a compact debris field, with 955–964 centres inside the camera and about 105 draws in lighting range. The ship travelled 497 m, struck rock 38 times and split five targets in four seconds. Both shadowed trials had zero missed intervals, but one of the 960 raster timings exceeded budget and both trials had 38 paints waiting for cut textures.
 
 These runs used Flutter 3.44.4 in macOS release mode on an Apple M3 Pro with 14 GPU cores, a 120 Hz built-in display and a 1440 × 960 physical pixel game viewport at DPR 2. Each pair shows forward / reverse order. The figures describe Flutter frame timing on this Mac. Other devices, resolutions and distributions of rock sizes can change the limit.

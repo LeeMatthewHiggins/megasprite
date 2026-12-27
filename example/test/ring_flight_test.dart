@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:dentity/dentity.dart' as ecs;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:megasprite_example/ring/rock.dart';
 import 'package:megasprite_example/ring/simulation.dart';
@@ -10,6 +11,87 @@ RingFlight _clearFlight() => RingFlight()
   ..aim = 0;
 
 void main() {
+  test('Dentity advances the player and every body at 120 Hz', () {
+    final flight = _clearFlight()..thrust = true;
+    final world = flight.world;
+    final shipId = world.viewForTypes({MiningTug}).single;
+    final ship = world.getComponent<MiningTug>(shipId)!;
+    expect(ship, same(flight.ship));
+    expect(ship.thrust, isTrue);
+    final belt = world.viewForTypes({Boulder});
+    final body = Boulder(
+      Rock.generate(9, 44),
+      dock + const Offset(400, 0),
+      velocity: const Offset(6, 0),
+      spin: .4,
+    );
+    flight.rocks.add(body);
+    expect(belt.getComponent<Boulder>(belt.single), same(body));
+    for (var i = 0; i < 60; i++) {
+      flight.advance(1 / 60);
+    }
+    expect(world.frameCount, 120);
+    expect(world.worldTime, const Duration(seconds: 1));
+    expect(ship.position, flight.position);
+    expect(ship.velocity.dx, closeTo(205, 1e-8));
+    expect(body.position.dx, closeTo(406, 1e-8));
+    expect(body.angle, closeTo(.4, 1e-8));
+    flight.rocks.clear();
+    expect(belt, isEmpty);
+    expect(world.entityManager.entities, [shipId]);
+  });
+
+  test('rendered bodies and retained references follow separate lifetimes', () {
+    final flight = RingFlight();
+    final world = flight.world;
+    final bodies = world.column<Boulder>();
+    final first = flight.rocks.first.clone();
+    final id = world.createEntity([first]);
+    final original = world.ref(id);
+    expect(flight.rocks, isNot(contains(first)));
+    expect(bodies[id], isNull);
+    world.flushEntityQueues();
+    expect(flight.rocks.last, same(first));
+    expect(original.read<Boulder>(world), same(first));
+
+    world
+      ..destroyEntity(id)
+      ..flushEntityQueues();
+    final next = first.clone();
+    flight.rocks.add(next);
+    expect(bodies[id], same(next));
+    expect(flight.rocks.last, same(next));
+    expect(original.read<Boulder>(world), isNull);
+  });
+
+  test('strike observers see the complete replacement before any next tick',
+      () {
+    final flight = RingFlight()..firing = true;
+    final front = flight.cast().target!;
+    flight.rocks.retainWhere((b) => identical(b, front));
+    final ids = flight.world.committedView({Boulder});
+    var seenSplit = false;
+    var previous = ids.getComponent<Boulder>(ids.single)!;
+    flight.onStrike = (strike) {
+      final visible = ids.map((id) => ids.getComponent<Boulder>(id)!);
+      expect(visible, orderedEquals(flight.rocks));
+      expect(visible, isNot(contains(previous)));
+      expect(flight.world.entityManager.entities.length, ids.length + 1);
+      if (strike.split) {
+        seenSplit = true;
+        expect(ids.length, greaterThan(1));
+      }
+      if (!seenSplit) previous = visible.single;
+    };
+    for (var i = 0; i < 240 && !seenSplit; i++) {
+      flight.advance(RingFlight.step);
+    }
+    expect(seenSplit, isTrue);
+    final shipId = flight.world.viewForTypes({MiningTug}).single;
+    final ship = flight.world.getComponent<MiningTug>(shipId)!;
+    expect(ship.cargo, same(flight.cargo));
+  });
+
   test('fixed-step thrust, inertial steering and braking', () {
     RingFlight accelerate(int hz) {
       final flight = _clearFlight()..thrust = true;

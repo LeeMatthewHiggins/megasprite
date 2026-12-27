@@ -22,7 +22,8 @@ class SpriteFileTree extends StatefulWidget {
   final void Function(List<SpriteEntry>) onSpritesAdded;
   final Set<String> emptyFolders;
   final void Function(String) onFolderCreated;
-  final void Function(String folderName, List<SpriteEntry> spritesInFolder) onFolderDeleted;
+  final void Function(String folderName, List<SpriteEntry> spritesInFolder)
+      onFolderDeleted;
 
   @override
   State<SpriteFileTree> createState() => _SpriteFileTreeState();
@@ -405,6 +406,7 @@ class _FolderSectionState extends State<_FolderSection> {
                     final isSelected =
                         sprite.identifier == widget.selectedSpriteId;
                     return _SpriteItem(
+                      identifier: sprite.identifier,
                       filename: filename,
                       isSelected: isSelected,
                       onTap: () => widget.onSpriteSelected(
@@ -435,12 +437,14 @@ class _FolderSectionState extends State<_FolderSection> {
 
 class _SpriteItem extends StatelessWidget {
   const _SpriteItem({
+    required this.identifier,
     required this.filename,
     required this.isSelected,
     required this.onTap,
     required this.onRemove,
   });
 
+  final String identifier;
   final String filename;
   final bool isSelected;
   final VoidCallback onTap;
@@ -450,6 +454,45 @@ class _SpriteItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    return Draggable<String>(
+      data: identifier,
+      feedback: Material(
+        elevation: 4,
+        borderRadius: BorderRadius.circular(4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+          decoration: BoxDecoration(
+            color: colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.image_outlined,
+                size: 16,
+                color: colorScheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                filename,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onPrimaryContainer,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      childWhenDragging: Opacity(
+        opacity: 0.5,
+        child: _buildContent(context, colorScheme),
+      ),
+      child: _buildContent(context, colorScheme),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, ColorScheme colorScheme) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(4),
@@ -475,9 +518,7 @@ class _SpriteItem extends StatelessWidget {
               child: Text(
                 filename,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: isSelected
-                          ? colorScheme.onPrimaryContainer
-                          : null,
+                      color: isSelected ? colorScheme.onPrimaryContainer : null,
                     ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -528,9 +569,8 @@ class _EmptyDropZone extends StatelessWidget {
         ),
         child: Container(
           decoration: BoxDecoration(
-            color: isDragging
-                ? colorScheme.primary.withValues(alpha: 0.1)
-                : null,
+            color:
+                isDragging ? colorScheme.primary.withValues(alpha: 0.1) : null,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Center(
@@ -549,10 +589,12 @@ class _EmptyDropZone extends StatelessWidget {
                           const SizedBox(height: 12),
                           Text(
                             'Loading images...',
-                            style:
-                                Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                           ),
                         ],
                       )
@@ -569,12 +611,14 @@ class _EmptyDropZone extends StatelessWidget {
                           const SizedBox(height: 12),
                           Text(
                             'Drop images here',
-                            style:
-                                Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      color: isDragging
-                                          ? colorScheme.primary
-                                          : colorScheme.onSurfaceVariant,
-                                    ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  color: isDragging
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurfaceVariant,
+                                ),
                           ),
                           const SizedBox(height: 4),
                           Text(

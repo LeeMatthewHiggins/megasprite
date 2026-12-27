@@ -17,27 +17,37 @@ import 'package:megasprite_example/ideas/stats.dart';
 import 'package:megasprite_example/ideas/textures.dart';
 import 'package:megasprite_example/shadow_grid.dart';
 
-void main() {
-  final start = Uri.base.queryParameters['idea'];
-  runApp(
-    MaterialApp(
-      title: 'MegaSprite · Idea gallery',
-      debugShowCheckedModeBanner: false,
-      home: start == 'grid' || start == 'pan'
-          ? ShadowGridPage(autoPan: start == 'pan')
-          : IdeaGallery(
-              initialIdea: galleryOrder.firstWhere(
-                (idea) => idea.name == start,
-                orElse: () => Idea.shadows,
-              ),
-              showAllLights: start == 'lights',
-              showTiledLights: start == 'tiled',
-              showCutDemo: start == 'cuts',
-              showMaterials: start == 'pbr',
-              showReflections: start == 'reflections',
-            ),
-    ),
-  );
+void main() => runApp(
+      MaterialApp(
+        title: 'MegaSprite · Idea gallery',
+        debugShowCheckedModeBanner: false,
+        home: ideaPage(Uri.base.queryParameters['idea']) ?? const IdeaGallery(),
+      ),
+    );
+
+/// Resolve the same experiment links in the gallery and standalone demo.
+Widget? ideaPage(String? name) {
+  switch (name) {
+    case null:
+      return null;
+    case 'grid':
+      return const ShadowGridPage();
+    case 'pan':
+      return const ShadowGridPage(autoPan: true);
+    case 'lights':
+      return const IdeaGallery(showAllLights: true);
+    case 'tiled':
+      return const IdeaGallery(showTiledLights: true);
+    case 'cuts':
+      return const IdeaGallery(showCutDemo: true);
+    case 'pbr':
+      return const IdeaGallery(showMaterials: true);
+    case 'reflections':
+      return const IdeaGallery(showReflections: true);
+    default:
+      final idea = galleryOrder.asNameMap()[name];
+      return idea == null ? null : IdeaGallery(initialIdea: idea);
+  }
 }
 
 const _ink = Color(0xff090f1b);

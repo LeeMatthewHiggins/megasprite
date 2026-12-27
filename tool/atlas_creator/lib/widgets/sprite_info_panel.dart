@@ -31,6 +31,7 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
   int? _imageWidth;
   int? _imageHeight;
   bool _isLoading = false;
+  int _loadId = 0;
 
   @override
   void initState() {
@@ -63,35 +64,25 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
   }
 
   Future<void> _loadSelectedImage() async {
+    final loadId = ++_loadId;
     final selectedId = widget.selectionController.selectedSpriteId;
-    if (selectedId == null) {
-      setState(() {
-        _previewImage?.dispose();
-        _previewImage = null;
-        _imageWidth = null;
-        _imageHeight = null;
-      });
-      return;
-    }
-
-    final entry = widget.sprites.where((s) => s.identifier == selectedId).firstOrNull;
-    if (entry == null) {
-      setState(() {
-        _previewImage?.dispose();
-        _previewImage = null;
-        _imageWidth = null;
-        _imageHeight = null;
-      });
-      return;
-    }
-
+    final entry =
+        widget.sprites.where((s) => s.identifier == selectedId).firstOrNull;
     setState(() {
-      _isLoading = true;
+      _previewImage?.dispose();
+      _previewImage = null;
+      _imageWidth = null;
+      _imageHeight = null;
+      _isLoading = entry != null;
     });
+    if (entry == null) return;
 
     try {
       final image = await _decodeImage(entry.bytes);
-      _previewImage?.dispose();
+      if (!mounted || loadId != _loadId) {
+        image.dispose();
+        return;
+      }
       setState(() {
         _previewImage = image;
         _imageWidth = image.width;
@@ -99,16 +90,19 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
         _isLoading = false;
       });
     } on Exception {
-      setState(() {
-        _isLoading = false;
-      });
+      if (!mounted || loadId != _loadId) return;
+      setState(() => _isLoading = false);
     }
   }
 
   Future<ui.Image> _decodeImage(Uint8List bytes) async {
     final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    return frame.image;
+    try {
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec.dispose();
+    }
   }
 
   PackedSprite? _findPackedSprite(String identifier) {
@@ -155,7 +149,8 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
     final ramKb = ramBytes / 1024;
     final ramMb = ramKb / 1024;
 
-    final atlasArea = widget.atlasSizePreset.dimension * widget.atlasSizePreset.dimension;
+    final atlasArea =
+        widget.atlasSizePreset.dimension * widget.atlasSizePreset.dimension;
     final spriteArea = width * height;
     final atlasPercent = (spriteArea / atlasArea) * 100;
 
@@ -221,6 +216,7 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
                           child: RawImage(
                             image: _previewImage,
                             fit: BoxFit.contain,
+                            filterQuality: FilterQuality.none,
                           ),
                         ),
                       ),
@@ -253,7 +249,8 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
                   children: [
                     _InfoRow(
                       label: 'Page Size',
-                      value: '${widget.atlasSizePreset.dimension}x${widget.atlasSizePreset.dimension}',
+                      value:
+                          '${widget.atlasSizePreset.dimension}x${widget.atlasSizePreset.dimension}',
                     ),
                     _InfoRow(
                       label: 'Coverage',
@@ -272,7 +269,8 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
                       ),
                       _InfoRow(
                         label: 'Packed Size',
-                        value: '${packedSprite.packedWidth}x${packedSprite.packedHeight}',
+                        value:
+                            '${packedSprite.packedWidth}x${packedSprite.packedHeight}',
                       ),
                       _InfoRow(
                         label: 'Rotated',
@@ -285,11 +283,13 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
                         ),
                         _InfoRow(
                           label: 'Trimmed Size',
-                          value: '${packedSprite.frame.trimRect.width}x${packedSprite.frame.trimRect.height}',
+                          value:
+                              '${packedSprite.frame.trimRect.width}x${packedSprite.frame.trimRect.height}',
                         ),
                         _InfoRow(
                           label: 'Trim Offset',
-                          value: '(${packedSprite.frame.trimRect.offsetX}, ${packedSprite.frame.trimRect.offsetY})',
+                          value:
+                              '(${packedSprite.frame.trimRect.offsetX}, ${packedSprite.frame.trimRect.offsetY})',
                         ),
                       ],
                     ],
@@ -305,9 +305,9 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
 
   String _formatBytes(int bytes) {
     return bytes.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (match) => '${match[1]},',
-    );
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+          (match) => '${match[1]},',
+        );
   }
 
   void _copyIdentifier(String identifier) {

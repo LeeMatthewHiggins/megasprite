@@ -1,4 +1,6 @@
-import 'dart:io' if (dart.library.js_interop) 'package:atlas_creator/services/io_stub.dart';
+import 'dart:convert';
+import 'dart:io'
+    if (dart.library.js_interop) 'package:atlas_creator/services/io_stub.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -7,7 +9,6 @@ import 'package:atlas_creator/services/web_download_stub.dart'
 import 'package:atlas_creator/widgets/export_dialog.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:image/image.dart' as img;
 import 'package:megasprite/megasprite.dart';
 
 class AtlasCreatorService {
@@ -43,15 +44,17 @@ class AtlasCreatorService {
 
   Future<bool> exportAtlas(
     AtlasResult result,
-    ExportSettings settings,
-  ) async {
+    ExportSettings settings, {
+    List<AnimationDescriptor> animations = const [],
+  }) async {
+    final resultWithAnimations = result.copyWith(animations: animations);
     if (settings.exportAsZip) {
-      return _exportAtlasAsZip(result, settings);
+      return _exportAtlasAsZip(resultWithAnimations, settings);
     }
     if (kIsWeb) {
-      return _exportAtlasWeb(result, settings);
+      return _exportAtlasWeb(resultWithAnimations, settings);
     }
-    return _exportAtlasNative(result, settings);
+    return _exportAtlasNative(resultWithAnimations, settings);
   }
 
   Future<bool> _exportAtlasAsZip(
@@ -88,9 +91,8 @@ class AtlasCreatorService {
   ) async {
     final serializer = AtlasSerializer.create(settings.metadataFormat);
     final metadata = serializer.serialize(result, '${settings.baseName}_');
-    final metadataBytes = Uint8List.fromList(metadata.codeUnits);
-    final metadataFileName =
-        '${settings.baseName}.${serializer.fileExtension}';
+    final metadataBytes = utf8.encode(metadata);
+    final metadataFileName = '${settings.baseName}.${serializer.fileExtension}';
 
     downloadFile(metadataFileName, metadataBytes);
 
@@ -117,9 +119,8 @@ class AtlasCreatorService {
 
     final serializer = AtlasSerializer.create(settings.metadataFormat);
     final metadata = serializer.serialize(result, '${settings.baseName}_');
-    final metadataBytes = Uint8List.fromList(metadata.codeUnits);
-    final metadataFileName =
-        '${settings.baseName}.${serializer.fileExtension}';
+    final metadataBytes = utf8.encode(metadata);
+    final metadataFileName = '${settings.baseName}.${serializer.fileExtension}';
 
     await File('$outputDir/$metadataFileName').writeAsBytes(metadataBytes);
 
@@ -135,29 +136,10 @@ class AtlasCreatorService {
   }
 
   Future<Uint8List> _encodePng(ui.Image image) async {
-    final byteData = await image.toByteData();
-    if (byteData == null) return Uint8List(0);
-
-    final width = image.width;
-    final height = image.height;
-    final pixels = byteData.buffer.asUint8List();
-
-    final imgImage = img.Image(width: width, height: height, numChannels: 4);
-
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        final i = (y * width + x) * 4;
-        imgImage.setPixelRgba(
-          x,
-          y,
-          pixels[i],
-          pixels[i + 1],
-          pixels[i + 2],
-          pixels[i + 3],
-        );
-      }
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) {
+      throw const FormatException('Failed to encode the atlas page as PNG');
     }
-
-    return Uint8List.fromList(img.encodePng(imgImage));
+    return Uint8List.sublistView(data);
   }
 }

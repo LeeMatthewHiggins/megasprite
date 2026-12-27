@@ -1,8 +1,16 @@
 import 'dart:convert';
-import 'dart:ui';
 
-import 'package:megasprite/src/atlas/atlas_result.dart';
-import 'package:megasprite/src/sprite.dart';
+import 'package:megasprite/src/models/animation_descriptor.dart';
+import 'package:megasprite/src/serialization/animation_timing.dart';
+// Keep the Flutter instance method visible to API tools. Compilers select the
+// data-only implementation on every Dart target where dart:ui is unavailable.
+import 'package:megasprite/src/serialization/sprite_descriptor_conversions.dart'
+    if (dart.library.ui) 'package:megasprite/src/serialization/sprite_descriptor_conversions.dart'
+    if (dart.library.core) 'package:megasprite/src/serialization/sprite_descriptor.dart';
+
+export 'package:megasprite/src/serialization/sprite_descriptor_conversions.dart'
+    if (dart.library.ui) 'package:megasprite/src/serialization/sprite_descriptor_conversions.dart'
+    if (dart.library.core) 'package:megasprite/src/serialization/sprite_descriptor.dart';
 
 /// The ordered pages and named frames of a parsed JSON atlas.
 class AtlasDescriptor {
@@ -10,6 +18,7 @@ class AtlasDescriptor {
   const AtlasDescriptor({
     required this.pages,
     required this.sprites,
+    this.animations = const {},
   });
 
   /// Image references in the order used by [SpriteDescriptor.pageIndex].
@@ -17,6 +26,9 @@ class AtlasDescriptor {
 
   /// All frame records keyed by sprite identifier, including aliases.
   final Map<String, SpriteDescriptor> sprites;
+
+  /// Animation tracks keyed by name, in the order they were written.
+  final Map<String, AnimationDescriptor> animations;
 }
 
 /// One image reference with its expected dimensions in pixels.
@@ -36,91 +48,6 @@ class PageDescriptor {
 
   /// Expected image height in pixels.
   final int height;
-}
-
-/// Stored rectangle in page coordinates, plus optional trim metadata.
-class SpriteDescriptor {
-  /// Describes one frame as stored, with optional upright crop offsets.
-  const SpriteDescriptor({
-    required this.pageIndex,
-    required this.x,
-    required this.y,
-    required this.width,
-    required this.height,
-    this.rotated = false,
-    this.trimOffsetX = 0,
-    this.trimOffsetY = 0,
-    this.originalWidth,
-    this.originalHeight,
-  });
-
-  /// Zero-based index into [AtlasDescriptor.pages].
-  final int pageIndex;
-
-  /// Left edge of the packed rectangle in page pixels.
-  final int x;
-
-  /// Top edge of the packed rectangle in page pixels.
-  final int y;
-
-  /// Stored width in pixels. For a rotated frame this is its upright height.
-  final int width;
-
-  /// Stored height in pixels. For a rotated frame this is its upright width.
-  final int height;
-
-  /// Whether the page stores this frame 90 degrees clockwise.
-  final bool rotated;
-
-  /// Columns trimmed from the left of the upright source.
-  final int trimOffsetX;
-
-  /// Rows trimmed from the top of the upright source.
-  final int trimOffsetY;
-
-  /// Width before trimming, or null to use the upright frame width.
-  final int? originalWidth;
-
-  /// Height before trimming, or null to use the upright frame height.
-  final int? originalHeight;
-
-  /// Keeps the source packed and restores upright destination dimensions.
-  ///
-  /// Both rectangles start at the packed coordinates. Use
-  /// [Sprite.copyWithPosition] to position the sprite in a scene.
-  SpriteLocation toSpriteLocation() {
-    final logicalWidth = rotated ? height : width;
-    final logicalHeight = rotated ? width : height;
-    final fullWidth = originalWidth ?? logicalWidth;
-    final fullHeight = originalHeight ?? logicalHeight;
-    return SpriteLocation(
-      pageIndex: pageIndex,
-      sprite: Sprite(
-        rect: Rect.fromLTWH(
-          x.toDouble(),
-          y.toDouble(),
-          logicalWidth.toDouble(),
-          logicalHeight.toDouble(),
-        ),
-        sourceRect: Rect.fromLTWH(
-          x.toDouble(),
-          y.toDouble(),
-          width.toDouble(),
-          height.toDouble(),
-        ),
-        trimOffsetX: trimOffsetX,
-        trimOffsetY: trimOffsetY,
-        originalWidth: fullWidth,
-        originalHeight: fullHeight,
-        rotated: rotated,
-      ),
-      trimOffsetX: trimOffsetX,
-      trimOffsetY: trimOffsetY,
-      originalWidth: fullWidth,
-      originalHeight: fullHeight,
-      rotated: rotated,
-    );
-  }
 }
 
 /// Reads MegaSprite JSON metadata without loading image pages.
@@ -174,98 +101,162 @@ enum DeserializerFormat {
   minimalJson,
 }
 
+typedef _Json = Map<String, dynamic>;
+
 /// Reads the TexturePacker-style object with keyed frames and `meta.pages`.
 class TexturePackerDeserializer implements AtlasDeserializer {
-  /// Reads keyed frames and defaults missing page indices to the first page.
   @override
   AtlasDescriptor deserialize(String content) {
-    final json = jsonDecode(content) as Map<String, dynamic>;
+    final json = jsonDecode(content) as _Json;
+    final meta = json['meta'] as _Json;
+    return AtlasDescriptor(
+      pages: [
+        for (final page in (meta['pages'] as List<dynamic>).cast<_Json>())
+          _readPage(page),
+      ],
+      sprites: _readSprites(json['frames'] as _Json, _readFrame),
+      animations: _readAnimations(
+        json['animations'] as _Json?,
+        frameRateKey: 'frameRate',
+        readFrames: _readAnimationFrames,
+      ),
+    );
+  }
 
-    final meta = json['meta'] as Map<String, dynamic>;
-    final pagesJson = meta['pages'] as List<dynamic>;
-    final framesJson = json['frames'] as Map<String, dynamic>;
+  PageDescriptor _readPage(_Json page) {
+    final size = page['size'] as _Json;
+    return PageDescriptor(
+      imagePath: page['image'] as String,
+      width: size['w'] as int,
+      height: size['h'] as int,
+    );
+  }
 
-    final pages = <PageDescriptor>[];
-    for (final pageJson in pagesJson) {
-      final page = pageJson as Map<String, dynamic>;
-      final size = page['size'] as Map<String, dynamic>;
-      pages.add(
-        PageDescriptor(
-          imagePath: page['image'] as String,
-          width: size['w'] as int,
-          height: size['h'] as int,
+  SpriteDescriptor _readFrame(_Json data) {
+    final source = data['spriteSourceSize'] as _Json?;
+    final size = data['sourceSize'] as _Json?;
+    return _sprite(
+      data['frame'] as _Json,
+      page: data['page'] as int? ?? 0,
+      rotated: data['rotated'] as bool?,
+      offsetX: source?['x'] as int?,
+      offsetY: source?['y'] as int?,
+      originalWidth: size?['w'] as int?,
+      originalHeight: size?['h'] as int?,
+    );
+  }
+
+  List<AnimationFrameDescriptor> _readAnimationFrames(_Json animation) {
+    final frames = (animation['frames'] as List<dynamic>).cast<_Json>();
+    return [
+      for (final frame in frames)
+        AnimationFrameDescriptor(
+          spriteIdentifier: frame['sprite'] as String,
+          durationMs: frame['duration'] as int?,
         ),
-      );
-    }
-
-    final sprites = <String, SpriteDescriptor>{};
-    for (final entry in framesJson.entries) {
-      final identifier = entry.key;
-      final frameData = entry.value as Map<String, dynamic>;
-      final frame = frameData['frame'] as Map<String, dynamic>;
-      final spriteSourceSize =
-          frameData['spriteSourceSize'] as Map<String, dynamic>?;
-      final sourceSize = frameData['sourceSize'] as Map<String, dynamic>?;
-
-      sprites[identifier] = SpriteDescriptor(
-        pageIndex: (frameData['page'] as int?) ?? 0,
-        x: frame['x'] as int,
-        y: frame['y'] as int,
-        width: frame['w'] as int,
-        height: frame['h'] as int,
-        rotated: (frameData['rotated'] as bool?) ?? false,
-        trimOffsetX: (spriteSourceSize?['x'] as int?) ?? 0,
-        trimOffsetY: (spriteSourceSize?['y'] as int?) ?? 0,
-        originalWidth: sourceSize?['w'] as int?,
-        originalHeight: sourceSize?['h'] as int?,
-      );
-    }
-
-    return AtlasDescriptor(pages: pages, sprites: sprites);
+    ];
   }
 }
 
 /// Reads MegaSprite's compact `pages` and `sprites` metadata.
 class MinimalJsonDeserializer implements AtlasDeserializer {
-  /// Reads compact frame records, defaulting absent crop offsets to zero.
   @override
   AtlasDescriptor deserialize(String content) {
-    final json = jsonDecode(content) as Map<String, dynamic>;
+    final json = jsonDecode(content) as _Json;
+    return AtlasDescriptor(
+      pages: [
+        for (final page in (json['pages'] as List<dynamic>).cast<_Json>())
+          PageDescriptor(
+            imagePath: page['image'] as String,
+            width: page['width'] as int,
+            height: page['height'] as int,
+          ),
+      ],
+      sprites: _readSprites(json['sprites'] as _Json, _readSprite),
+      animations: _readAnimations(
+        json['anims'] as _Json?,
+        frameRateKey: 'fps',
+        readFrames: _readAnimationFrames,
+      ),
+    );
+  }
 
-    final pagesJson = json['pages'] as List<dynamic>;
-    final spritesJson = json['sprites'] as Map<String, dynamic>;
+  SpriteDescriptor _readSprite(_Json data) => _sprite(
+        data,
+        page: data['p'] as int,
+        rotated: data['r'] as bool?,
+        offsetX: data['ox'] as int?,
+        offsetY: data['oy'] as int?,
+        originalWidth: data['ow'] as int?,
+        originalHeight: data['oh'] as int?,
+      );
 
-    final pages = <PageDescriptor>[];
-    for (final pageJson in pagesJson) {
-      final page = pageJson as Map<String, dynamic>;
-      pages.add(
-        PageDescriptor(
-          imagePath: page['image'] as String,
-          width: page['width'] as int,
-          height: page['height'] as int,
+  List<AnimationFrameDescriptor> _readAnimationFrames(_Json animation) {
+    final ids = (animation['f'] as List<dynamic>).cast<String>();
+    final durations = (animation['d'] as List<dynamic>?)?.cast<int?>();
+    if (durations != null && durations.length != ids.length) {
+      throw const FormatException('Expected one duration per animation frame');
+    }
+    return [
+      for (var i = 0; i < ids.length; i++)
+        AnimationFrameDescriptor(
+          spriteIdentifier: ids[i],
+          durationMs: durations?[i],
         ),
-      );
-    }
-
-    final sprites = <String, SpriteDescriptor>{};
-    for (final entry in spritesJson.entries) {
-      final identifier = entry.key;
-      final spriteData = entry.value as Map<String, dynamic>;
-
-      sprites[identifier] = SpriteDescriptor(
-        pageIndex: spriteData['p'] as int,
-        x: spriteData['x'] as int,
-        y: spriteData['y'] as int,
-        width: spriteData['w'] as int,
-        height: spriteData['h'] as int,
-        rotated: (spriteData['r'] as bool?) ?? false,
-        trimOffsetX: (spriteData['ox'] as int?) ?? 0,
-        trimOffsetY: (spriteData['oy'] as int?) ?? 0,
-        originalWidth: spriteData['ow'] as int?,
-        originalHeight: spriteData['oh'] as int?,
-      );
-    }
-
-    return AtlasDescriptor(pages: pages, sprites: sprites);
+    ];
   }
 }
+
+Map<String, SpriteDescriptor> _readSprites(
+  _Json sprites,
+  SpriteDescriptor Function(_Json) read,
+) =>
+    sprites.map((id, data) => MapEntry(id, read(data as _Json)));
+
+SpriteDescriptor _sprite(
+  _Json frame, {
+  required int page,
+  bool? rotated,
+  int? offsetX,
+  int? offsetY,
+  int? originalWidth,
+  int? originalHeight,
+}) =>
+    SpriteDescriptor(
+      pageIndex: page,
+      x: frame['x'] as int,
+      y: frame['y'] as int,
+      width: frame['w'] as int,
+      height: frame['h'] as int,
+      rotated: rotated ?? false,
+      trimOffsetX: offsetX ?? 0,
+      trimOffsetY: offsetY ?? 0,
+      originalWidth: originalWidth,
+      originalHeight: originalHeight,
+    );
+
+Map<String, AnimationDescriptor> _readAnimations(
+  _Json? animations, {
+  required String frameRateKey,
+  required List<AnimationFrameDescriptor> Function(_Json) readFrames,
+}) {
+  if (animations == null) return {};
+  return animations.map((name, value) {
+    final data = value as _Json;
+    final animation = AnimationDescriptor(
+      name: name,
+      frames: readFrames(data),
+      defaultFrameRate: (data[frameRateKey] as num?)?.toDouble() ?? 12.0,
+      loopMode: _parseLoopMode(data['loop'] as String?),
+    );
+    validateAnimationTiming(animation);
+    return MapEntry(name, animation);
+  });
+}
+
+LoopMode _parseLoopMode(String? value) => switch (value) {
+      'reverse' => LoopMode.reverse,
+      'pingPong' => LoopMode.pingPong,
+      'once' => LoopMode.once,
+      _ => LoopMode.forward,
+    };

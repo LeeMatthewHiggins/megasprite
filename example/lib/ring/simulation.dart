@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:dentity/dentity.dart' as ecs;
 import 'package:megasprite_example/ring/rock.dart';
 import 'package:megasprite_example/ring/ship.dart';
 
@@ -29,7 +30,7 @@ Offset rotate(Offset p, double angle) {
 double _dot(Offset a, Offset b) => a.dx * b.dx + a.dy * b.dy;
 
 /// A rotating stack. Coordinates stay in the parent's grid after splitting.
-class Boulder {
+class Boulder extends ecs.Component {
   /// [position] follows the centre of mass, not the centre of the tile.
   Boulder(
     this.rock,
@@ -56,6 +57,13 @@ class Boulder {
 
   /// Broad-phase bound in metres.
   double get radius => rock.radius * cellSize;
+
+  @override
+  Boulder clone() =>
+      Boulder(rock, position, velocity: velocity, angle: angle, spin: spin);
+
+  @override
+  int compareTo(covariant Boulder other) => _left.compareTo(other._left);
 
   double get _left => position.dx - radius;
   double get _mass => math.max(.12, rock.mass / 2300);
@@ -101,10 +109,149 @@ typedef Beam = ({Offset end, Boulder? target});
 /// A mining event in the flight plane. Counts are in solid voxels.
 typedef Strike = ({Offset at, Map<Ore, int> ores, bool split});
 
+/// Ship controls, rigid body and inventory for the one player entity.
+class MiningTug extends ecs.Component {
+  /// Collected material counts. Stone is discarded as tailings.
+  final cargo = {
+    for (final ore in Ore.values)
+      if (ore != Ore.stone) ore: 0,
+  };
+
+  /// Ship centre in metres.
+  Offset position = dock;
+
+  /// Inertial velocity, preserved on throttle release.
+  Offset velocity = Offset.zero;
+
+  /// Nose orientation, in radians.
+  double heading = -.402;
+
+  /// Bearing requested by the pilot.
+  double aim = -.402;
+
+  /// Main engine held down.
+  bool thrust = false;
+
+  /// Fire the cutter continuously.
+  bool firing = false;
+
+  /// Counter-thrust for a controlled stop.
+  bool brake = false;
+
+  /// Direction of positive thrust.
+  Offset get forward => Offset.fromDirection(heading);
+
+  @override
+  MiningTug clone() => MiningTug()
+    ..position = position
+    ..velocity = velocity
+    ..heading = heading
+    ..aim = aim
+    ..thrust = thrust
+    ..firing = firing
+    ..brake = brake
+    ..cargo.addAll(cargo);
+
+  @override
+  int compareTo(covariant MiningTug other) => heading.compareTo(other.heading);
+}
+
+/// Ordered projection of the live Boulder query for drawing and flight setup.
+/// The renderer holds component references, never IDs that may be recycled.
+class AsteroidBelt extends Iterable<Boulder>
+    implements ecs.EntityManagerListener {
+  AsteroidBelt._(this._world)
+      : _view = _world.committedView({Boulder}),
+        _column = _world.column<Boulder>() {
+    _world.entityManager.addObserver(this);
+  }
+
+  final ecs.World _world;
+  final ecs.EntityView _view;
+  final ecs.ComponentColumn<Boulder> _column;
+
+  // Rebuild only on membership changes. All readers see the same mutable
+  // components as the systems, and indexed access stays constant time.
+  List<Boulder>? _cache;
+  List<Boulder> get _bodies => _cache ??= [
+        for (final id in _view) _column[id]!,
+      ];
+
+  @override
+  Iterator<Boulder> get iterator => _bodies.iterator;
+
+  @override
+  int get length => _view.length;
+
+  /// Body at the given drawing index.
+  Boulder operator [](int index) => _bodies[index];
+
+  ecs.Entity _idOf(Boulder body) => _view.firstWhere(
+        (id) => identical(_column[id], body),
+      );
+
+  /// Add one body outside a simulation step.
+  void add(Boulder body) {
+    _world
+      ..createEntity([body])
+      ..flushEntityQueues();
+  }
+
+  /// Populate a lane or test fixture in one batch.
+  void addAll(Iterable<Boulder> bodies) {
+    for (final body in bodies) {
+      _world.createEntity([body]);
+    }
+    _world.flushEntityQueues();
+  }
+
+  /// Remove all bodies and retain the ship and its controls.
+  void clear() => retainWhere((_) => false);
+
+  /// Keep only matching bodies when setting up a flight.
+  void retainWhere(bool Function(Boulder) keep) {
+    for (final id in _view) {
+      if (!keep(_column[id]!)) _world.destroyEntity(id);
+    }
+    _world.flushEntityQueues();
+  }
+
+  @override
+  void onEntityCreated(ecs.Entity entity) => _cache = null;
+
+  @override
+  void onEntityWillDestroy(ecs.Entity entity) => _cache = null;
+
+  @override
+  void onEntityArchetypeChanged(
+    ecs.Entity entity,
+    ecs.Archetype next,
+    ecs.Archetype previous,
+  ) =>
+      _cache = null;
+}
+
 /// Fixed-step mining simulation, independent of the window and GPU.
 class RingFlight {
   /// Populate a reproducible belt while sharing uncut stacks.
   RingFlight() {
+    final builder = ecs.WorldBuilder()
+      ..register<MiningTug>(storage: ecs.SimpleSparseList<MiningTug>.new)
+      ..register<Boulder>(
+        storage: () => ecs.ContiguousSparseList<Boulder>(
+          preallocateSize: 256,
+          growStep: 256,
+        ),
+      );
+    world =
+        builder.build(systems: [_Propulsion(), _Drift(), _contacts, _cutter]);
+    rocks = AsteroidBelt._(world);
+    world.createEntity([ship]);
+    rocks.addAll(_initialBelt());
+  }
+
+  static List<Boulder> _initialBelt() {
+    final rocks = <Boulder>[];
     final rng = math.Random(791);
     const sizes = [58, 51, 45, 38, 34, 29, 62, 41, 33, 28, 49, 56];
     final models = [
@@ -159,6 +306,7 @@ class RingFlight {
         Offset.fromDirection(rng.nextDouble() * math.pi * 2, r),
       );
     }
+    return rocks;
   }
 
   /// One physics step in seconds.
@@ -167,36 +315,48 @@ class RingFlight {
   /// Reach of the cutting beam.
   static const range = 610.0;
 
-  /// One body per connected mass.
-  final rocks = <Boulder>[];
-  final _sweep = <Boulder>[];
+  /// The simulation world. Advance through [advance] to commit fragments.
+  late final ecs.World world;
 
-  /// Collected material counts. Stone is discarded as tailings.
-  final cargo = {
-    for (final ore in Ore.values)
-      if (ore != Ore.stone) ore: 0,
-  };
+  /// Player component shared by input, physics and rendering.
+  final ship = MiningTug();
+
+  /// One body per connected mass, in drawing order.
+  late final AsteroidBelt rocks;
+
+  late final _Contacts _contacts = _Contacts(this);
+  late final _Cutter _cutter = _Cutter(this);
+
+  /// The ship's inventory.
+  Map<Ore, int> get cargo => ship.cargo;
 
   /// Ship centre in metres.
-  Offset position = dock;
+  Offset get position => ship.position;
+  set position(Offset value) => ship.position = value;
 
-  /// Inertial velocity, preserved on throttle release.
-  Offset velocity = Offset.zero;
+  /// Inertial velocity in metres per second.
+  Offset get velocity => ship.velocity;
+  set velocity(Offset value) => ship.velocity = value;
 
   /// Nose orientation, in radians.
-  double heading = -.402;
+  double get heading => ship.heading;
+  set heading(double value) => ship.heading = value;
 
-  /// Bearing requested by the pilot.
-  double aim = -.402;
+  /// Target bearing, in radians.
+  double get aim => ship.aim;
+  set aim(double value) => ship.aim = value;
 
   /// Main engine held down.
-  bool thrust = false;
+  bool get thrust => ship.thrust;
+  set thrust(bool value) => ship.thrust = value;
 
   /// Fire the cutter continuously.
-  bool firing = false;
+  bool get firing => ship.firing;
+  set firing(bool value) => ship.firing = value;
 
   /// Counter-thrust for a controlled stop.
-  bool brake = false;
+  bool get brake => ship.brake;
+  set brake(bool value) => ship.brake = value;
 
   /// Elapsed simulation time in seconds.
   double time = 0;
@@ -211,11 +371,9 @@ class RingFlight {
   void Function(Offset at)? onCollision;
 
   double _carry = 0;
-  double _cutDelay = 0;
-  double _impactDelay = 0;
 
   /// Unit vector of the ship's thrust.
-  Offset get forward => Offset.fromDirection(heading);
+  Offset get forward => ship.forward;
 
   /// Position of the mining head in the flight plane.
   Offset get muzzle => position + rotate(minerLaser * hullScale, heading);
@@ -224,53 +382,104 @@ class RingFlight {
   void release() {
     thrust = brake = firing = false;
     beam = null;
-    _cutDelay = 0;
+    _cutter.cooldown = 0;
   }
+
+  /// Intersect the current aiming ray with occupied mineral columns.
+  Beam cast() => _cutter.cast();
 
   /// Integrate elapsed seconds. Limit catch-up after tab suspension.
   void advance(double elapsed) {
     _carry += elapsed.clamp(0.0, .1);
     while (_carry + 1e-10 >= step) {
       _carry -= step;
-      _tick();
+      time += step;
+      // Physics uses an exact 1/120. Keep Dentity's integer clock within
+      // one microsecond of it by distributing the remainder over three ticks.
+      world.process(
+        delta: world.frameCount % 3 == 1
+            ? const Duration(microseconds: 8334)
+            : const Duration(microseconds: 8333),
+      );
+      final strike = _cutter.strike;
+      if (strike != null) {
+        // The parent is gone. Commit all pieces before the atlas owner
+        // snapshots the scene, even during multi-step catch-up frames.
+        world.flushEntityQueues();
+      }
+      final impact = _contacts.impact;
+      if (impact != null) onCollision?.call(impact);
+      if (strike != null) onStrike?.call(strike);
     }
     beam = firing ? cast() : null;
   }
+}
 
-  void _tick() {
-    time += step;
-    _impactDelay -= step;
-    final error = aim - heading;
+class _Propulsion extends ecs.EntitySystem {
+  @override
+  Set<Type> get filterTypes => const {MiningTug};
+
+  @override
+  void processEntity(
+    ecs.Entity entity,
+    ecs.ComponentManagerReadOnlyInterface components,
+    Duration delta,
+  ) {
+    const step = RingFlight.step;
+    final ship = components.getComponent<MiningTug>(entity)!;
+    final error = ship.aim - ship.heading;
     final turn = math.atan2(math.sin(error), math.cos(error));
-    heading += turn.clamp(-6.5 * step, 6.5 * step);
-    if (brake) {
-      final speed = velocity.distance;
-      velocity = speed <= 310 * step
+    ship.heading += turn.clamp(-6.5 * step, 6.5 * step);
+    if (ship.brake) {
+      final speed = ship.velocity.distance;
+      ship.velocity = speed <= 310 * step
           ? Offset.zero
-          : velocity * (1 - 310 * step / speed);
-    } else if (thrust) {
+          : ship.velocity * (1 - 310 * step / speed);
+    } else if (ship.thrust) {
       // The governor cuts forward thrust at cruise speed. Reverse thrust
       // still works, and there is no artificial drag when coasting.
-      if (_dot(forward, velocity) < 430) {
-        velocity += forward * (205 * step);
+      if (_dot(ship.forward, ship.velocity) < 430) {
+        ship.velocity += ship.forward * (205 * step);
       }
     }
-    position += velocity * step;
-    final delta = position.distance - dock.dy;
-    if (delta.abs() > beltWidth - 40) {
-      final n = position / position.distance * delta.sign;
-      position -= n * (delta.abs() - (beltWidth - 40));
-      final outward = _dot(velocity, n);
-      if (outward > 0) velocity -= n * (1.35 * outward);
+    ship.position += ship.velocity * step;
+    final radial = ship.position.distance - dock.dy;
+    if (radial.abs() > beltWidth - 40) {
+      final n = ship.position / ship.position.distance * radial.sign;
+      ship.position -= n * (radial.abs() - (beltWidth - 40));
+      final outward = _dot(ship.velocity, n);
+      if (outward > 0) ship.velocity -= n * (1.35 * outward);
     }
+  }
+}
 
-    for (final b in rocks) {
-      b
-        ..position += b.velocity * step
-        ..angle += b.spin * step;
+class _Drift extends ecs.System {
+  late final _bodies = world.column<Boulder>();
+
+  @override
+  void process(Duration delta) {
+    for (final body in _bodies.values) {
+      body
+        ..position += body.velocity * RingFlight.step
+        ..angle += body.spin * RingFlight.step;
     }
+  }
+}
+
+class _Contacts extends ecs.System {
+  _Contacts(this.flight);
+  final RingFlight flight;
+  final _sweep = <Boulder>[];
+  double _impactDelay = 0;
+  Offset? impact;
+
+  @override
+  void process(Duration delta) {
+    impact = null;
+    _impactDelay -= RingFlight.step;
+    final ship = flight.ship;
     _rockContacts();
-    for (final b in rocks) {
+    for (final b in flight.rocks) {
       final radial = b.position.distance - dock.dy;
       final overflow = radial.abs() + b.radius - beltWidth;
       if (overflow > 0) {
@@ -279,22 +488,9 @@ class RingFlight {
           ..position -= n * overflow
           ..velocity -= n * (1.86 * math.max(0, _dot(b.velocity, n)));
       }
-      if ((b.position - position).distanceSquared <
+      if ((b.position - ship.position).distanceSquared <
           (b.radius + 56) * (b.radius + 56)) {
-        _resolveContact(b);
-      }
-    }
-
-    if (!firing) {
-      _cutDelay = 0;
-    } else {
-      _cutDelay -= step;
-      if (_cutDelay <= 0) {
-        final hit = cast();
-        if (hit.target != null) {
-          _mine(hit.target!, hit.end);
-          _cutDelay = .075;
-        }
+        _resolveContact(ship, b);
       }
     }
   }
@@ -304,8 +500,8 @@ class RingFlight {
   void _rockContacts() {
     _sweep
       ..clear()
-      ..addAll(rocks)
-      ..sort((a, b) => a._left.compareTo(b._left));
+      ..addAll(flight.rocks._bodies)
+      ..sort((a, b) => a.compareTo(b));
     for (var i = 0; i < _sweep.length; i++) {
       final a = _sweep[i];
       final right = a.position.dx + a.radius;
@@ -387,13 +583,13 @@ class RingFlight {
   // Three overlapping circles follow the hull, cockpit and engine pods.
   // The nearest occupied grid cell supplies a contact normal even on a
   // concave cut face. Apply an impulse at the contact, not at the centre.
-  void _resolveContact(Boulder b) {
+  void _resolveContact(MiningTug ship, Boulder b) {
     for (final (anchor, radius) in const [
       (Offset(22, 0), 26.0),
       (Offset(-15, -20), 26.0),
       (Offset(-15, 20), 26.0),
     ]) {
-      final centre = position + rotate(anchor, heading);
+      final centre = ship.position + rotate(anchor, ship.heading);
       final p = b.local(centre);
       final r = radius / cellSize;
       final endX = math.min(b.rock.side - 1, (p.dx + r).floor());
@@ -418,34 +614,57 @@ class RingFlight {
       final n = best > 1e-8
           ? rotate(diff / math.sqrt(best), b.angle)
           : Offset.fromDirection((centre - b.position).direction);
-      position += n * (radius - math.sqrt(best) * cellSize + .05);
+      ship.position += n * (radius - math.sqrt(best) * cellSize + .05);
       final arm = centre - n * radius - b.position;
       final tangent = Offset(-arm.dy, arm.dx);
-      final closing = _dot(velocity - b.velocity - tangent * b.spin, n);
+      final closing = _dot(ship.velocity - b.velocity - tangent * b.spin, n);
       if (closing >= 0) continue;
       final mass = b._mass;
       final inertia = b._inertia;
       final lever = _dot(tangent, n);
       final impulse =
           -1.42 * closing / (1 + 1 / mass + lever * lever / inertia);
-      velocity += n * impulse;
+      ship.velocity += n * impulse;
       b
         ..velocity -= n * (impulse / mass)
         ..spin -= lever * impulse / inertia;
       if (closing < -30 && _impactDelay <= 0) {
-        onCollision?.call(centre - n * radius);
+        impact = centre - n * radius;
         _impactDelay = .18;
       }
+    }
+  }
+}
+
+class _Cutter extends ecs.System {
+  _Cutter(this.flight);
+  final RingFlight flight;
+  double cooldown = 0;
+  Strike? strike;
+
+  @override
+  void process(Duration delta) {
+    strike = null;
+    if (!flight.firing) {
+      cooldown = 0;
+      return;
+    }
+    cooldown -= RingFlight.step;
+    if (cooldown > 0) return;
+    final hit = cast();
+    if (hit.target != null) {
+      _mine(hit.target!, hit.end);
+      cooldown = .075;
     }
   }
 
   /// Intersect an ordered grid of material columns in each nearby stack.
   Beam cast() {
-    final dir = forward;
-    final start = muzzle;
-    var nearest = range;
+    final dir = flight.forward;
+    final start = flight.muzzle;
+    var nearest = RingFlight.range;
     Boulder? target;
-    for (final b in rocks) {
+    for (final b in flight.rocks) {
       final d = b.position - start;
       final along = _dot(d, dir);
       final r = b.radius;
@@ -477,7 +696,7 @@ class RingFlight {
   }
 
   void _mine(Boulder parent, Offset contact) {
-    final dir = forward;
+    final dir = flight.forward;
     final cut = parent.rock.cut(
       parent.local(contact - dir * 2),
       parent.local(contact + dir * 13),
@@ -486,7 +705,8 @@ class RingFlight {
     if (cut.pieces.length == 1 && identical(cut.pieces.first, parent.rock)) {
       return;
     }
-    rocks.remove(parent);
+    final id = flight.rocks._idOf(parent);
+    world.destroyEntity(id);
     for (final piece in cut.pieces) {
       final centre = parent.world(piece.center);
       final arm = centre - parent.position;
@@ -500,7 +720,7 @@ class RingFlight {
         drift += n * (side * 52 * (1 - fraction));
         spin += side * .24;
       }
-      rocks.add(
+      world.createEntity([
         Boulder(
           piece,
           centre,
@@ -508,13 +728,12 @@ class RingFlight {
           angle: parent.angle,
           spin: spin,
         ),
-      );
+      ]);
     }
+    final cargo = flight.cargo;
     for (final ore in cargo.keys) {
       cargo[ore] = cargo[ore]! + (cut.yieldByOre[ore] ?? 0);
     }
-    onStrike?.call(
-      (at: contact, ores: cut.yieldByOre, split: cut.pieces.length > 1),
-    );
+    strike = (at: contact, ores: cut.yieldByOre, split: cut.pieces.length > 1);
   }
 }

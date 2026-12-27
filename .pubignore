@@ -23,6 +23,7 @@
 /doc/api/
 /pubspec.lock
 /example/pubspec.lock
+**/pubspec_overrides.yaml
 **/.dart_tool/
 **/.flutter-plugins*
 **/.idea/
