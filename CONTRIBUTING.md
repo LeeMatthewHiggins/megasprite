@@ -6,12 +6,14 @@ Use the Flutter SDK. Run the following commands from a fresh checkout. The galle
 flutter pub get
 (cd example && flutter pub get)
 (cd tool/atlas_creator && flutter pub get)
-dart format --output=none --set-exit-if-changed lib test example/lib example/test example/tool tool/check_readme.dart
+(cd tool/megasprite_cli && flutter pub get)
+dart format --output=none --set-exit-if-changed lib test example/lib example/test example/tool tool/check_readme.dart tool/atlas_creator/lib tool/atlas_creator/test tool/megasprite_cli/bin tool/megasprite_cli/lib tool/megasprite_cli/test
 dart analyze --fatal-infos
 dart run tool/check_readme.dart
 flutter test
 (cd example && flutter test)
 (cd tool/atlas_creator && flutter test)
+(cd tool/megasprite_cli && dart test)
 (cd example && flutter build web --release)
 ```
 

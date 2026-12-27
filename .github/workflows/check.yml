@@ -24,16 +24,18 @@ jobs:
           flutter pub get
           (cd example && flutter pub get)
           (cd tool/atlas_creator && flutter pub get)
+          (cd tool/megasprite_cli && flutter pub get)
       - name: Check formatting, analysis and README examples
         run: |
-          dart format --output=none --set-exit-if-changed lib test example/lib example/test example/tool tool/check_readme.dart
+          dart format --output=none --set-exit-if-changed lib test example/lib example/test example/tool tool/check_readme.dart tool/atlas_creator/lib tool/atlas_creator/test tool/megasprite_cli/bin tool/megasprite_cli/lib tool/megasprite_cli/test
           dart analyze --fatal-infos
           dart run tool/check_readme.dart
-      - name: Test the package and both apps
+      - name: Test the package, apps and CLI
         run: |
           flutter test --no-pub
           (cd example && flutter test --no-pub)
           (cd tool/atlas_creator && flutter test --no-pub)
+          (cd tool/megasprite_cli && dart test)
       - name: Validate the API and publication archive
         run: |
           dart doc --validate-links

@@ -19,6 +19,7 @@ flutter run
 | [Orbit](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/quick_start.dart) | Switch between Atlas and Shader with 2,048 moving sprites. |
 | [Pack and reload](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/atlas_round_trip.dart) | Pack three PNGs, export a ZIP, reload it and draw a `MegaSpriteLayer`. |
 | [Stack lab](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/stack_lab.dart) | Rotate 32 and 48 stacked slices, inspect a signed distance field and apply an effect to the whole stack. |
+| [Pocket Rally](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/README.md#pocket-rally) | Drive miniature cars across a breakfast table or an art desk. See how stacked scenery casts shadows and how Dentity handles driving, collisions and timing. |
 | [Ring Miner](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/README.md#ring-miner) | Fly through a planetary ring, split asteroids and [benchmark moving lights and shadows](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/tool/RING.md) while mining. |
 | [Idea gallery](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/idea-gallery.md) | Try per-layer effects, edit [stack materials](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/stack-materials.md) and cut through a lit temple. |
 | [Shadow grid](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/shadow_grid.dart) | Pan across islands, watch the grid load nearby cells and revisit an island after editing it. |
@@ -26,7 +27,7 @@ flutter run
 
 ## Install
 
-MegaSprite targets Flutter 3.24 or newer and Dart 3.5 or newer. The examples on this branch use the 0.2 API. Check the [published versions](https://pub.dev/packages/megasprite/versions) before choosing a dependency. To use this checkout from a sibling Flutter project, add the local path in your app's `pubspec.yaml`.
+MegaSprite targets Flutter 3.24 or newer and Dart 3.5 or newer. The gallery and Atlas Creator require Flutter 3.27 or newer. Use this checkout for the new stack painter, animation APIs and atlas tools. Check the [published versions](https://pub.dev/packages/megasprite/versions) before choosing a dependency. To use this checkout from a sibling Flutter project, add the local path in your app's `pubspec.yaml`.
 
 ```yaml
 dependencies:
@@ -34,7 +35,7 @@ dependencies:
     path: ../megasprite
 ```
 
-For a hosted 0.2 release, use `flutter pub add 'megasprite:^0.2.0'` instead. Run `flutter pub get` after editing dependencies. Import `package:megasprite/megasprite.dart` for the public API.
+Run `flutter pub get` after editing dependencies. Import `package:megasprite/megasprite.dart` for the public API.
 
 ## Draw two sprites
 
@@ -69,6 +70,7 @@ Widget tiles(SpriteAtlas atlas) => MegaSpriteLayer(
 | Draw or rebuild a list | `MegaSpriteLayer` | One atlas page per layer. |
 | Update before each draw | `MegaSpriteAtlasPainter` | Uses `Canvas.drawRawAtlas` with uniform scaling. |
 | Measure dense scenes | `MegaSpriteShaderPainter.batch` | Experimental. Integer geometry, cell capacity and asynchronous uploads apply. |
+| Project square slices | [SpriteStackPainter](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/stacking.md#project-a-stack-in-dart) | One row-major atlas of equal-sized tiles, drawn from the base upwards. |
 | Explore per-slice effects | [Stack lab](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/stacking.md) | Separate example shader for a rigid stack of up to 48 layers. |
 
 Atlas derives scale from destination width. Keep the aspect ratio of the upright source. Set `rotated: true` only for a region stored clockwise in the atlas. To move a trimmed frame, use `copyWithPosition(x, y)` to position its original canvas. `copyWithSize` takes the upright size of the visible region.
@@ -245,6 +247,38 @@ Widget player(ZipAtlasPages pages) {
 ```
 
 Call `pages.dispose()` once after removing its layers. `load(bytes)` remains available for a single page. The loader reads MegaSprite minimal JSON and TexturePacker-style JSON with `meta.pages`. YAML is export-only. Use trusted archives and apply input limits in your app before decoding.
+
+### Pack a sprite sheet and play it
+
+[Atlas Creator](https://github.com/LeeMatthewHiggins/megasprite/tree/main/tool/atlas_creator) and the [command-line tool](https://github.com/LeeMatthewHiggins/megasprite/tree/main/tool/megasprite_cli) share the Dart atlas pipeline. The tool needs Flutter to resolve dependencies and runs on the Dart VM. From the repository root, pack a horizontal strip of six frames into a ZIP.
+
+```sh
+cd tool/megasprite_cli
+flutter pub get
+dart run bin/megasprite.dart create --sprite-sheet walk.png --sheet-columns 6 --sheet-rows 1 -o walk.zip
+```
+
+Load the ZIP with `ZipAtlasLoader().loadPages(bytes)`. The sheet name becomes the animation name. Create the clip once and advance it by the time since the previous tick.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:megasprite/megasprite.dart';
+
+AnimatedSprite walk(ZipAtlasPages pages) =>
+    AnimatedSpriteLoader.loadAll(pages.descriptor, pages.sprites)['walk']!
+      ..play();
+
+Widget actor(ZipAtlasPages pages, AnimatedSprite clip, Duration elapsed) {
+  clip.update(elapsed);
+  return MegaSpriteLayer(
+    atlas: pages.atlases[clip.currentFrame.pageIndex],
+    sprites: [clip.getSpriteAt(8, 16)],
+    size: const Size(320, 180),
+  );
+}
+```
+
+For ticker-driven playback, wrap the clip in an `AnimatedSpriteController` and listen for frame changes. Dispose the controller before releasing the atlas pages. For scripts, import `package:megasprite/megasprite_atlas.dart` to access `AtlasPipeline` without loading Flutter's rendering library.
 
 ### Track packing progress
 
