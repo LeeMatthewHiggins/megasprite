@@ -25,6 +25,8 @@ flutter:
     - assets/
   shaders:
     - shaders/stack.frag
+    - shaders/ring_sky.frag
+    - shaders/ring_light.frag
     - shaders/ideas.frag
     - shaders/winter.frag
     - shaders/light.frag

@@ -18,8 +18,20 @@ const sheetColumns = 8;
 /// Width of a colour or field sheet, in pixels.
 const sheetWidth = tileSize * sheetColumns;
 
+/// Source of horizontal slices, independent of the Stack lab's model picker.
+abstract interface class StackSource {
+  /// Number of slices, starting at the bottom.
+  int get layers;
+
+  /// Vertical spacing in source pixels.
+  double get step;
+
+  /// Paint a slice into a [tileSize] square.
+  void Function(ui.Canvas canvas, int z) get draw;
+}
+
 /// Original models. Layer zero touches the ground.
-enum StackModel {
+enum StackModel implements StackSource {
   /// A cliff, keeper's cottage and striped lighthouse.
   beacon('Beacon', 48, 1.18, drawBeacon),
 
@@ -32,12 +44,15 @@ enum StackModel {
   final String label;
 
   /// Height in horizontal slices.
+  @override
   final int layers;
 
   /// Unprojected distance between neighbouring slices.
+  @override
   final double step;
 
   /// Draw one horizontal cross section.
+  @override
   final void Function(ui.Canvas canvas, int z) draw;
 }
 
@@ -54,7 +69,7 @@ class StackSheets {
   StackSheets._(this.model, this.atlas, this.field);
 
   /// Model that supplied the slices.
-  final StackModel model;
+  final StackSource model;
 
   /// Normal premultiplied RGBA source art.
   final SpriteAtlas atlas;
@@ -64,7 +79,7 @@ class StackSheets {
 
   /// Rasterize once, then bake each tile independently off the UI isolate
   /// on native platforms. There is no pixel readback in the animation loop.
-  static Future<StackSheets> bake(StackModel model) async {
+  static Future<StackSheets> bake(StackSource model) async {
     final height =
         ((model.layers + sheetColumns - 1) ~/ sheetColumns) * tileSize;
     final recorder = ui.PictureRecorder();

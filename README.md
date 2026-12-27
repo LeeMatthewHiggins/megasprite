@@ -19,6 +19,7 @@ flutter run
 | [Orbit](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/quick_start.dart) | Switch between Atlas and Shader with 2,048 moving sprites. |
 | [Pack and reload](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/atlas_round_trip.dart) | Pack three PNGs, export a ZIP, reload it and draw a `MegaSpriteLayer`. |
 | [Stack lab](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/stack_lab.dart) | Rotate 32 and 48 stacked slices, inspect a signed distance field and apply an effect to the whole stack. |
+| [Ring Miner](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/README.md#ring-miner) | Fly through a planetary ring, split asteroids and [benchmark moving lights and shadows](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/tool/RING.md) while mining. |
 | [Idea gallery](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/idea-gallery.md) | Try per-layer effects, edit [stack materials](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/stack-materials.md) and cut through a lit temple. |
 | [Shadow grid](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/shadow_grid.dart) | Pan across islands, watch the grid load nearby cells and revisit an island after editing it. |
 | [Drop a file](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/drop_demo.dart) | Animate a local image or a single-page atlas ZIP on desktop. |
