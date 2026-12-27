@@ -1,8 +1,7 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
 import 'package:megasprite/src/atlas/atlas_result.dart';
+import 'package:megasprite/src/serialization/atlas_archive.dart';
 import 'package:megasprite/src/serialization/atlas_deserializer.dart';
 import 'package:megasprite/src/sprite_atlas.dart';
 import 'package:megasprite/src/utils/megasprite_exception.dart';
@@ -63,12 +62,6 @@ class ZipAtlasPages {
 /// then relative to the archive root. Missing pages, invalid frame bounds
 /// and inconsistent page sizes throw [ZipAtlasException].
 class ZipAtlasLoader {
-  static const _supportedJsonFiles = [
-    'atlas.json',
-    'sprites.json',
-    'spritesheet.json',
-  ];
-
   /// Loads exactly one page. Use [loadPages] for multi-page archives.
   ///
   /// Throws [ZipAtlasException] if the archive is invalid or contains
@@ -103,32 +96,17 @@ class ZipAtlasLoader {
   }) async {
     final images = <SpriteAtlas>[];
     try {
-      final archive = ZipDecoder().decodeBytes(bytes);
-      final json = _findJsonFile(archive);
-      final content = utf8.decode(json.content);
-      final format = AtlasDeserializer.detectFormat(content);
-      if (format == null) throw ZipAtlasException('Unknown atlas JSON format');
-      final descriptor = AtlasDeserializer.create(format).deserialize(content);
-      if (descriptor.pages.isEmpty) {
-        throw ZipAtlasException('Atlas descriptor contains no pages');
-      }
-      if (singlePage && descriptor.pages.length > 1) {
-        throw ZipAtlasException(
-          'Found ${descriptor.pages.length} pages. Use loadPages() instead.',
-        );
-      }
-      _validateFrames(descriptor);
-      final folder = json.name.substring(0, json.name.lastIndexOf('/') + 1);
+      final archive = AtlasArchive.decode(bytes);
+      final descriptor = _readDescriptor(
+        archive.descriptorContent,
+        singlePage: singlePage,
+      );
       for (final page in descriptor.pages) {
-        final path = page.imagePath.replaceAll(r'\', '/');
-        final file = archive.findFile('$folder$path') ?? archive.findFile(path);
-        if (file == null || !file.isFile) {
+        final data = archive.findImage(page.imagePath);
+        if (data == null) {
           throw ZipAtlasException('Atlas image not found: ${page.imagePath}');
         }
-        final data = file.content;
-        final atlas = await SpriteAtlas.fromBytes(
-          data,
-        );
+        final atlas = await SpriteAtlas.fromBytes(data);
         images.add(atlas);
         if (atlas.image.width != page.width ||
             atlas.image.height != page.height) {
@@ -146,23 +124,32 @@ class ZipAtlasLoader {
     }
   }
 
-  ArchiveFile _findJsonFile(Archive archive) {
-    final files = archive.files
-        .where((file) => file.isFile && file.name.endsWith('.json'))
-        .toList();
-    if (files.isEmpty) {
-      throw ZipAtlasException('No atlas descriptor JSON found in zip');
+  AtlasDescriptor _readDescriptor(
+    String content, {
+    required bool singlePage,
+  }) {
+    final format = AtlasDeserializer.detectFormat(content);
+    if (format == null) throw ZipAtlasException('Unknown atlas JSON format');
+    final descriptor = AtlasDeserializer.create(format).deserialize(content);
+    if (descriptor.pages.isEmpty) {
+      throw ZipAtlasException('Atlas descriptor contains no pages');
     }
-    if (files.length == 1) return files.single;
-    for (final name in _supportedJsonFiles) {
-      final file = archive.findFile(name);
-      if (file != null && file.isFile) return file;
+    if (singlePage && descriptor.pages.length > 1) {
+      throw ZipAtlasException(
+        'Found ${descriptor.pages.length} pages. Use loadPages() instead.',
+      );
     }
-    final descriptors = files.where(
-      (file) => _supportedJsonFiles.contains(file.name.split('/').last),
-    );
-    if (descriptors.length == 1) return descriptors.single;
-    throw ZipAtlasException('Ambiguous atlas descriptor JSON files');
+    _validateFrames(descriptor);
+    for (final animation in descriptor.animations.values) {
+      for (final frame in animation.frames) {
+        if (!descriptor.sprites.containsKey(frame.spriteIdentifier)) {
+          throw ZipAtlasException(
+            'Unknown sprite in ${animation.name}: ${frame.spriteIdentifier}',
+          );
+        }
+      }
+    }
+    return descriptor;
   }
 
   void _validateFrames(AtlasDescriptor descriptor) {

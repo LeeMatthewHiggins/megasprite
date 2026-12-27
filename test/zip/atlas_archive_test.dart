@@ -62,6 +62,15 @@ AtlasResult _build({bool twoPages = false}) {
     totalSpriteCount: pages.length + 1,
     uniqueSpriteCount: pages.length,
     duplicateCount: 1,
+    animations: const [
+      AnimationDescriptor(
+        name: _name,
+        frames: [
+          AnimationFrameDescriptor(spriteIdentifier: _name),
+          AnimationFrameDescriptor(spriteIdentifier: _alias, durationMs: 90),
+        ],
+      ),
+    ],
   );
   addTearDown(result.dispose);
   return result;
@@ -99,6 +108,10 @@ void main() {
       addTearDown(loaded.dispose);
       expect(loaded.descriptor.sprites.keys, [_name, _alias]);
       expect(loaded.spriteLocations, hasLength(2));
+      final frames = loaded.descriptor.animations[_name]!.frames;
+      expect(frames.first.spriteIdentifier, _name);
+      expect(frames.last.spriteIdentifier, _alias);
+      expect(frames.last.durationMs, 90);
       for (final location in loaded.spriteLocations) {
         final sprite = location.sprite;
         expect(sprite.sourceRect, const ui.Rect.fromLTWH(1, 4, 3, 2));
@@ -141,6 +154,7 @@ void main() {
     expect(yaml, contains('  - image: ${jsonEncode('${_base}0.png')}\n'));
     expect(yaml, contains('  ${jsonEncode(_name)}:\n'));
     expect(yaml, contains('  "true":\n'));
+    expect(yaml, contains('      - sprite: ${jsonEncode(_name)}\n'));
     await expectLater(loader.load(bytes), invalid);
   });
 
@@ -177,7 +191,12 @@ void main() {
       json.replaceFirst('"p": 0', '"p": 1'),
       json.replaceFirst('"x": 1', '"x": 7'),
       json.replaceFirst('"width": 8', '"width": 9'),
+      json.replaceFirst('"fps": 12.0', '"fps": 0'),
+      json.replaceFirst('"d": [null, 90]', '"d": [0]'),
+      json.replaceFirst('"d": [null, 90]', '"d": [null, -1]'),
+      json.replaceFirst('"true"]', '"unknown"]'),
     ]) {
+      expect(text, isNot(json));
       final bad = _zip({
         'atlas.json': utf8.encode(text),
         'atlas0.png': archive.findFile('atlas0.png')!.content,

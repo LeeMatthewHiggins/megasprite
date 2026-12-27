@@ -117,39 +117,22 @@ class MaxRectsPacker implements PackingStrategy {
     _Placement? bestPlacement;
     var bestScore = _maxInt;
 
-    for (final freeRect in _freeRects) {
-      if (freeRect.canFit(width, height)) {
-        final score = _calculateBssfScore(freeRect, width, height);
-        if (score < bestScore) {
-          bestScore = score;
-          bestPlacement = _Placement(
-            x: freeRect.x,
-            y: freeRect.y,
-            rotated: false,
-          );
-        }
-      }
-
-      if (allowRotation && width != height && freeRect.canFit(height, width)) {
-        final score = _calculateBssfScore(freeRect, height, width);
-        if (score < bestScore) {
-          bestScore = score;
-          bestPlacement = _Placement(
-            x: freeRect.x,
-            y: freeRect.y,
-            rotated: true,
-          );
-        }
-      }
+    void consider(FreeRect rect, int w, int h, {required bool rotated}) {
+      if (!rect.canFit(w, h)) return;
+      final score = math.min(rect.width - w, rect.height - h);
+      if (score >= bestScore) return;
+      bestScore = score;
+      bestPlacement = _Placement(x: rect.x, y: rect.y, rotated: rotated);
     }
 
+    final tryRotated = allowRotation && width != height;
+    for (final rect in _freeRects) {
+      // The first exact short-side fit wins. There is no secondary score.
+      if (bestScore == 0) break;
+      consider(rect, width, height, rotated: false);
+      if (tryRotated) consider(rect, height, width, rotated: true);
+    }
     return bestPlacement;
-  }
-
-  int _calculateBssfScore(FreeRect freeRect, int width, int height) {
-    final leftoverHorizontal = freeRect.width - width;
-    final leftoverVertical = freeRect.height - height;
-    return math.min(leftoverHorizontal, leftoverVertical);
   }
 
   void _splitFreeRects(FreeRect placed) {

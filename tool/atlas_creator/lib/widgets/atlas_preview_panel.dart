@@ -191,15 +191,16 @@ class _AtlasPreviewPanelState extends State<AtlasPreviewPanel> {
                               RawImage(
                                 image: page.image,
                                 fit: BoxFit.contain,
+                                filterQuality: FilterQuality.none,
                               ),
-                              if (selectedRect != null)
-                                CustomPaint(
-                                  painter: _SelectionOverlayPainter(
-                                    rect: selectedRect,
-                                    imageWidth: page.width,
-                                    imageHeight: page.height,
-                                    color: colorScheme.primary,
-                                  ),
+                              if (selectedRect != null && selectedId != null)
+                                _DraggableSelection(
+                                  spriteId: selectedId,
+                                  rect: selectedRect,
+                                  imageWidth: page.width,
+                                  imageHeight: page.height,
+                                  viewSize: constraints.biggest,
+                                  color: colorScheme.primary,
                                 ),
                             ],
                           ),
@@ -245,7 +246,8 @@ class _AtlasPreviewPanelState extends State<AtlasPreviewPanel> {
               _StatChip(
                 icon: Icons.pie_chart,
                 label: 'Efficiency',
-                value: '${(result.overallEfficiency * 100).toStringAsFixed(1)}%',
+                value:
+                    '${(result.overallEfficiency * 100).toStringAsFixed(1)}%',
               ),
               const Spacer(),
               if (result.pageCount > 1) ...[
@@ -347,25 +349,27 @@ class _CheckerboardPainter extends CustomPainter {
   }
 }
 
-class _SelectionOverlayPainter extends CustomPainter {
-  _SelectionOverlayPainter({
+class _DraggableSelection extends StatelessWidget {
+  const _DraggableSelection({
+    required this.spriteId,
     required this.rect,
     required this.imageWidth,
     required this.imageHeight,
+    required this.viewSize,
     required this.color,
   });
 
+  final String spriteId;
   final Rect rect;
   final int imageWidth;
   final int imageHeight;
+  final Size viewSize;
   final Color color;
 
-  static const double _strokeWidth = 2;
-
   @override
-  void paint(Canvas canvas, Size size) {
-    final scaleX = size.width / imageWidth;
-    final scaleY = size.height / imageHeight;
+  Widget build(BuildContext context) {
+    final scaleX = viewSize.width / imageWidth;
+    final scaleY = viewSize.height / imageHeight;
 
     final scaledRect = Rect.fromLTWH(
       rect.left * scaleX,
@@ -373,6 +377,65 @@ class _SelectionOverlayPainter extends CustomPainter {
       rect.width * scaleX,
       rect.height * scaleY,
     );
+
+    final spriteName = spriteId.split('/').last;
+
+    return Positioned(
+      left: scaledRect.left,
+      top: scaledRect.top,
+      width: scaledRect.width,
+      height: scaledRect.height,
+      child: Draggable<String>(
+        data: spriteId,
+        feedback: Material(
+          elevation: 4,
+          borderRadius: BorderRadius.circular(4),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.image_outlined,
+                  size: 16,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  spriteName,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.white,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        childWhenDragging: CustomPaint(
+          painter: _SelectionPainter(color: color.withValues(alpha: 0.3)),
+        ),
+        child: CustomPaint(
+          painter: _SelectionPainter(color: color),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectionPainter extends CustomPainter {
+  _SelectionPainter({required this.color});
+
+  final Color color;
+
+  static const double _strokeWidth = 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
 
     final fillPaint = Paint()
       ..color = color.withValues(alpha: 0.2)
@@ -384,15 +447,12 @@ class _SelectionOverlayPainter extends CustomPainter {
       ..strokeWidth = _strokeWidth;
 
     canvas
-      ..drawRect(scaledRect, fillPaint)
-      ..drawRect(scaledRect, strokePaint);
+      ..drawRect(rect, fillPaint)
+      ..drawRect(rect, strokePaint);
   }
 
   @override
-  bool shouldRepaint(_SelectionOverlayPainter oldDelegate) {
-    return rect != oldDelegate.rect ||
-        imageWidth != oldDelegate.imageWidth ||
-        imageHeight != oldDelegate.imageHeight ||
-        color != oldDelegate.color;
+  bool shouldRepaint(_SelectionPainter oldDelegate) {
+    return color != oldDelegate.color;
   }
 }

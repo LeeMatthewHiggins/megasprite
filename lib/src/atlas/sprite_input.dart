@@ -1,7 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:megasprite/src/models/source_sprite.dart';
 import 'package:megasprite/src/models/trim_rect.dart';
 import 'package:megasprite/src/utils/megasprite_exception.dart';
@@ -15,21 +13,6 @@ void validateIdentifiers(List<SourceSprite> sprites) {
         'Duplicate sprite identifier "${sprite.identifier}"',
       );
     }
-  }
-}
-
-/// The caller owns the decoded image.
-Future<ui.Image> decodeSprite(SourceSprite sprite) async {
-  ui.Codec? codec;
-  try {
-    codec = await ui.instantiateImageCodec(sprite.imageBytes);
-    return (await codec.getNextFrame()).image;
-  } on Exception catch (error) {
-    throw AtlasBuildException(
-      'Failed to decode image "${sprite.identifier}": $error',
-    );
-  } finally {
-    codec?.dispose();
   }
 }
 
@@ -60,11 +43,19 @@ class SpriteDeduplicator {
           other.originalHeight == trim.originalHeight &&
           other.x == trim.x &&
           other.y == trim.y &&
-          listEquals(entry.pixels, pixels)) {
+          _samePixels(entry.pixels, pixels)) {
         return entry.index;
       }
     }
     bucket.add((index: index, trim: trim, pixels: pixels));
     return null;
+  }
+
+  static bool _samePixels(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 }

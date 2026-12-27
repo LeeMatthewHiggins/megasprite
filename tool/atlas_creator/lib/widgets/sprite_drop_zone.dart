@@ -92,9 +92,10 @@ class _SpriteDropZoneState extends State<SpriteDropZone> {
                       const SizedBox(height: 16),
                       Text(
                         'Drop images, folders, or zip files here',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                       ),
                       const SizedBox(height: 8),
                       Text(

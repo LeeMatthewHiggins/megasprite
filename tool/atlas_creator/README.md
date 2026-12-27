@@ -1,16 +1,27 @@
-# atlas_creator
+# MegaSprite Atlas Creator
 
-A new Flutter project.
+Pack sprites, preview animations and export atlas pages from this Flutter desktop and web app. It uses the same packing and sprite sheet code as the [command-line tool](../megasprite_cli/README.md).
 
-## Getting Started
+## Run the editor
 
-This project is a starting point for a Flutter application.
+From this directory, use Flutter 3.27 or newer.
 
-A few resources to get you started if this is your first Flutter project:
+```sh
+flutter pub get
+flutter run -d chrome
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+For a desktop build, replace `chrome` with `macos`, `windows` or `linux` on that platform.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Make a walking animation
+
+1. Drop a strip of six equally sized frames onto **Sprites**. Choose **Yes, import as sprite sheet**.
+2. Name it `walk` and set six columns and one row. Check the preview before importing. The slicer drops any partial pixels at the right and bottom edges. Disable **Skip empty frames** if a transparent frame is intentional.
+3. Leave **Create animation from these frames** selected. Importing builds the atlas and opens the timeline.
+4. Drag frames to reorder them, choose a frame rate and loop mode, and press play. Drag the divider up if the panel is too short to show playback. **Expand** opens a larger preview.
+5. Open **Atlas Settings** to adjust page size, padding, trimming, rotation or scale. Use **Build Atlas** after changing settings or source sprites.
+6. Choose **Export Atlas**. Keep **Export as ZIP** enabled and choose **TexturePacker** or **Minimal** JSON to load the result with MegaSprite's `ZipAtlasLoader`. YAML is for export only.
+
+For separate frames, drop multiple images or a ZIP of source images, build the atlas, then use **Show Animations** and **Create Animation**. Drag sprites from the list into the timeline. Dropping a ZIP imports its images only. Keep the original sources for future edits.
+
+See [the package guide](../../README.md) for loading and drawing sprites. Run `flutter test` from this directory to check the editor.

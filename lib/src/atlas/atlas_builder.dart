@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:megasprite/src/atlas/atlas_builder_config.dart';
 import 'package:megasprite/src/atlas/atlas_page.dart';
@@ -69,6 +70,21 @@ class AtlasBuilder {
     }
   }
 
+  /// The caller owns the decoded image.
+  static Future<ui.Image> _decodeSprite(SourceSprite sprite) async {
+    ui.Codec? codec;
+    try {
+      codec = await ui.instantiateImageCodec(sprite.imageBytes);
+      return (await codec.getNextFrame()).image;
+    } on Exception catch (error) {
+      throw AtlasBuildException(
+        'Failed to decode image "${sprite.identifier}": $error',
+      );
+    } finally {
+      codec?.dispose();
+    }
+  }
+
   Future<void> _processSprites(
     List<SourceSprite> sprites,
     List<SpriteFrame> frames,
@@ -76,7 +92,7 @@ class AtlasBuilder {
   ) async {
     final seen = SpriteDeduplicator();
     for (final sprite in sprites) {
-      final image = await decodeSprite(sprite);
+      final image = await _decodeSprite(sprite);
       try {
         final result = await ImageTrimmer.trim(image);
         final trim = result.trimRect;

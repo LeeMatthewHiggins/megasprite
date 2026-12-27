@@ -58,7 +58,8 @@ class _ExportDialogState extends State<ExportDialog> {
               controller: _baseNameController,
               decoration: const InputDecoration(
                 labelText: 'Base Name',
-                helperText: 'Files will be named: {base}_0.png, {base}.json, etc.',
+                helperText:
+                    'Files will be named: {base}_0.png, {base}.json, etc.',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -85,7 +86,8 @@ class _ExportDialogState extends State<ExportDialog> {
             const SizedBox(height: 24),
             SwitchListTile(
               title: const Text('Export as ZIP'),
-              subtitle: const Text('Bundle all files into a single ZIP archive'),
+              subtitle:
+                  const Text('Bundle all files into a single ZIP archive'),
               value: _exportAsZip,
               onChanged: (value) {
                 setState(() => _exportAsZip = value);

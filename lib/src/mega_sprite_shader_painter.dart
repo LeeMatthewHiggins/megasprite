@@ -143,6 +143,12 @@ class MegaSpriteShaderPainter extends CustomPainter {
       return;
     }
 
+    _ensureUpload(size);
+    final current = _current;
+    if (current != null) _draw(canvas, size, current);
+  }
+
+  void _ensureUpload(Size size) {
     final encoder = _encoder;
     if (encoder != null &&
         (encoder.binner.canvasWidth != size.width ||
@@ -160,10 +166,9 @@ class MegaSpriteShaderPainter extends CustomPainter {
         },
       );
     }
+  }
 
-    final current = _current;
-    if (current == null) return;
-
+  void _draw(Canvas canvas, Size size, _UploadedFrame current) {
     final positions = current.texture;
     _paint.shader = shader
       ..setFloat(0, _encoder!.binner.gridColumns.toDouble())

@@ -40,24 +40,47 @@ class Sprite {
     required int originalWidth,
     required int originalHeight,
     bool rotated = false,
-  }) {
-    final sourceWidth = rotated ? sourceRect.height : sourceRect.width;
-    final sourceHeight = rotated ? sourceRect.width : sourceRect.height;
-    return Sprite(
-      rect: Rect.fromLTWH(
-        x + _offset(trimOffsetX, width, sourceWidth),
-        y + _offset(trimOffsetY, height, sourceHeight),
+  }) =>
+      Sprite._positioned(
+        x,
+        y,
         width,
         height,
-      ),
-      sourceRect: sourceRect,
-      trimOffsetX: trimOffsetX,
-      trimOffsetY: trimOffsetY,
-      originalWidth: originalWidth,
-      originalHeight: originalHeight,
-      rotated: rotated,
-    );
-  }
+        sourceRect,
+        trimOffsetX: trimOffsetX,
+        trimOffsetY: trimOffsetY,
+        originalWidth: originalWidth,
+        originalHeight: originalHeight,
+        rotated: rotated,
+      );
+
+  Sprite._positioned(
+    double x,
+    double y,
+    double width,
+    double height,
+    this.sourceRect, {
+    required this.trimOffsetX,
+    required this.trimOffsetY,
+    required this.originalWidth,
+    required this.originalHeight,
+    required this.rotated,
+  }) : rect = Rect.fromLTWH(
+          x +
+              _offset(
+                trimOffsetX,
+                width,
+                rotated ? sourceRect.height : sourceRect.width,
+              ),
+          y +
+              _offset(
+                trimOffsetY,
+                height,
+                rotated ? sourceRect.width : sourceRect.height,
+              ),
+          width,
+          height,
+        );
 
   /// Destination of the visible pixels in logical canvas coordinates.
   final Rect rect;
@@ -108,20 +131,17 @@ class Sprite {
     return _copyAt(x, y, width, height);
   }
 
-  Sprite _copyAt(double x, double y, double width, double height) {
-    return Sprite(
-      rect: Rect.fromLTWH(
-        x + _offset(trimOffsetX, width, _sourceWidth),
-        y + _offset(trimOffsetY, height, _sourceHeight),
+  Sprite _copyAt(double x, double y, double width, double height) =>
+      Sprite._positioned(
+        x,
+        y,
         width,
         height,
-      ),
-      sourceRect: sourceRect,
-      trimOffsetX: trimOffsetX,
-      trimOffsetY: trimOffsetY,
-      originalWidth: originalWidth,
-      originalHeight: originalHeight,
-      rotated: rotated,
-    );
-  }
+        sourceRect,
+        trimOffsetX: trimOffsetX,
+        trimOffsetY: trimOffsetY,
+        originalWidth: originalWidth,
+        originalHeight: originalHeight,
+        rotated: rotated,
+      );
 }

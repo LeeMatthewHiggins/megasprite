@@ -111,38 +111,9 @@ final class SpriteGrid<T extends Object> extends ChangeNotifier {
     Rect? bounds,
   }) {
     if (_disposed) throw StateError('SpriteGrid is disposed');
-    if (!viewport.isFinite) throw ArgumentError.value(viewport, 'viewport');
-    if (!velocity.isFinite) throw ArgumentError.value(velocity, 'velocity');
-    if (lookAhead.isNegative) throw ArgumentError.value(lookAhead, 'lookAhead');
-    if (trail.isNegative) throw ArgumentError.value(trail, 'trail');
-    if (bounds != null && !bounds.isFinite) {
-      throw ArgumentError.value(bounds, 'bounds');
-    }
     final limit = maxLead ?? cellSize;
-    if (!limit.isFinite || limit < 0) {
-      throw ArgumentError.value(limit, 'maxLead');
-    }
-
-    var requested = viewport;
-    if (!viewport.isEmpty) {
-      if ((lookAhead > Duration.zero || trail > Duration.zero) &&
-          limit > 0 &&
-          velocity != Offset.zero) {
-        // Scale before computing length to avoid overflow on velocity spikes.
-        final peak = math.max(velocity.dx.abs(), velocity.dy.abs());
-        final direction = velocity / peak;
-        final cap = limit / direction.distance;
-        Offset travel(Duration time) {
-          final seconds = time.inMicroseconds / Duration.microsecondsPerSecond;
-          return direction * math.min(peak * seconds, cap);
-        }
-
-        requested = viewport
-            .shift(-travel(trail))
-            .expandToInclude(viewport.shift(travel(lookAhead)));
-      }
-      if (padding > 0) requested = requested.inflate(padding);
-    }
+    _validateMotion(viewport, velocity, lookAhead, trail, limit, bounds);
+    var requested = _prefetchArea(viewport, velocity, lookAhead, trail, limit);
     final clipped = bounds == null ? viewport : viewport.intersect(bounds);
     if (bounds != null) requested = requested.intersect(bounds);
     final changed = _window.update(clipped, cellSize);
@@ -152,6 +123,55 @@ final class SpriteGrid<T extends Object> extends ChangeNotifier {
     _errors.removeWhere((cell, _) => !needed.contains(cell));
     _releaseOutsideWindow();
     _schedule();
+  }
+
+  static void _validateMotion(
+    Rect viewport,
+    Offset velocity,
+    Duration lookAhead,
+    Duration trail,
+    double limit,
+    Rect? bounds,
+  ) {
+    if (!viewport.isFinite) throw ArgumentError.value(viewport, 'viewport');
+    if (!velocity.isFinite) throw ArgumentError.value(velocity, 'velocity');
+    if (lookAhead.isNegative) throw ArgumentError.value(lookAhead, 'lookAhead');
+    if (trail.isNegative) throw ArgumentError.value(trail, 'trail');
+    if (bounds != null && !bounds.isFinite) {
+      throw ArgumentError.value(bounds, 'bounds');
+    }
+    if (!limit.isFinite || limit < 0) {
+      throw ArgumentError.value(limit, 'maxLead');
+    }
+  }
+
+  Rect _prefetchArea(
+    Rect viewport,
+    Offset velocity,
+    Duration lookAhead,
+    Duration trail,
+    double limit,
+  ) {
+    if (viewport.isEmpty) return viewport;
+    var requested = viewport;
+    if ((lookAhead > Duration.zero || trail > Duration.zero) &&
+        limit > 0 &&
+        velocity != Offset.zero) {
+      // Scale before computing length to avoid overflow on velocity spikes.
+      final peak = math.max(velocity.dx.abs(), velocity.dy.abs());
+      final direction = velocity / peak;
+      final cap = limit / direction.distance;
+      Offset travel(Duration time) {
+        final seconds = time.inMicroseconds / Duration.microsecondsPerSecond;
+        return direction * math.min(peak * seconds, cap);
+      }
+
+      requested = viewport
+          .shift(-travel(trail))
+          .expandToInclude(viewport.shift(travel(lookAhead)));
+    }
+    if (padding > 0) requested = requested.inflate(padding);
+    return requested;
   }
 
   void _releaseOutsideWindow() {
@@ -270,11 +290,11 @@ class _Window {
   }
 
   bool update(Rect rect, double size) {
-    final empty = rect.isEmpty;
-    final left = empty ? 0 : (rect.left / size).floor();
-    final top = empty ? 0 : (rect.top / size).floor();
-    final right = empty ? 0 : (rect.right / size).ceil();
-    final bottom = empty ? 0 : (rect.bottom / size).ceil();
+    final area = rect.isEmpty ? Rect.zero : rect;
+    final left = (area.left / size).floor();
+    final top = (area.top / size).floor();
+    final right = (area.right / size).ceil();
+    final bottom = (area.bottom / size).ceil();
     if (left == _left && top == _top && right == _right && bottom == _bottom) {
       return false;
     }

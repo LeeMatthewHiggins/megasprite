@@ -63,6 +63,17 @@ class SpriteTextureEncoder {
     return _finish();
   }
 
+  // Each source coordinate must fit in one byte. Positive comparisons
+  // also reject NaNs before conversion to integers.
+  @pragma('vm:prefer-inline')
+  static bool _compactSource(Rect source, double width, double height) =>
+      source.width == width &&
+      source.height == height &&
+      source.left >= 0 &&
+      source.left < 256 &&
+      source.top >= 0 &&
+      source.top < 256;
+
   // Recheck a previously failing slot first. A mixed batch should not pay
   // for encoding a long prefix again on every tick.
   bool _tryCompact(SpriteBatch batch) {
@@ -85,12 +96,7 @@ class SpriteTextureEncoder {
       final j = index * 4;
       final source = batch.sources[index];
       if (batch.rotations[index] != 0 ||
-          source.width != sw ||
-          source.height != sh ||
-          !(source.left >= 0 &&
-              source.left < 256 &&
-              source.top >= 0 &&
-              source.top < 256) ||
+          !_compactSource(source, sw, sh) ||
           r[j + 2] - r[j] != dw ||
           r[j + 3] - r[j + 1] != dh) {
         _lastMismatch = index;
