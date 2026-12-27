@@ -10,7 +10,37 @@ import 'package:megasprite/src/texture_buffer.dart';
 import 'package:megasprite/src/texture_encoder.dart';
 import 'package:megasprite/src/texture_layout.dart';
 
+/// Experimental sprite renderer that uploads a grid of atlas references.
+///
+/// Keep one painter and shader per canvas. The first paint starts an upload
+/// and draws nothing. Further paints draw the latest completed generation.
+/// Supply a ticking `repaint` listenable for animation. For a static scene,
+/// keep a stable [frameId] and repaint after [pendingUpload] completes.
+///
+/// ```dart
+/// final program = await MegaSpriteShaderPainter.loadProgram();
+/// final shader = program.fragmentShader();
+/// final painter = MegaSpriteShaderPainter(
+///   atlas: atlas,
+///   shader: shader,
+///   sprites: sprites,
+///   cellSize: 16,
+///   repaint: clock,
+/// );
+/// ```
+///
+/// Each cell retains its first 255 references. Later retained sprites draw
+/// over earlier ones. Use [onFrameDrawn] to check [SpriteMetrics.coverage].
+/// Supply integer coordinates. Destination dimensions must be 1–255 pixels,
+/// and the destination origin relative to **each** intersecting cell must
+/// fit in −128…127 on both axes. Atlas region dimensions must be 1–8191
+/// pixels. Coverage reports cell capacity loss only.
+///
+/// When replacing or unmounting this painter, call [dispose] and then
+/// dispose your [shader]. The caller also manages the lifetime of [atlas].
 class MegaSpriteShaderPainter extends CustomPainter {
+  /// Reads [sprites] on each upload. Use [MegaSpriteShaderPainter.batch]
+  /// for reusable buffers when updating many sprites per frame.
   MegaSpriteShaderPainter({
     required this.sprites,
     required this.atlas,
@@ -41,6 +71,15 @@ class MegaSpriteShaderPainter extends CustomPainter {
         _batch = batch,
         assert(cellSize > 0, 'cellSize must be positive');
 
+  /// Loads the shader bundled with the MegaSprite package.
+  ///
+  /// A program can be shared. Call [ui.FragmentProgram.fragmentShader] for
+  /// each painter so each has its own mutable uniforms and samplers.
+  static Future<ui.FragmentProgram> loadProgram() =>
+      ui.FragmentProgram.fromAsset(
+        'packages/megasprite/shaders/sprite_shader.frag',
+      );
+
   /// Whether the grid fits the shader's position texture layout.
   /// This checks dimensions only. Individual cells can still overflow.
   static bool supportsGrid(Size size, int cellSize) {
@@ -54,9 +93,18 @@ class MegaSpriteShaderPainter extends CustomPainter {
   final List<Sprite> sprites;
   final SpriteBatch? _batch;
   int get _length => _batch?.length ?? sprites.length;
+
+  /// The caller-owned image page sampled by every sprite.
   final SpriteAtlas atlas;
+
+  /// A caller-owned instance created from [loadProgram].
   final ui.FragmentShader shader;
+
+  /// Positive cell side length in logical pixels. Check [supportsGrid]
+  /// before painting. Larger cells reduce grid size but increase occupancy.
   final int cellSize;
+
+  /// Runs synchronously before reading the input, even during a pending upload.
   final void Function()? onBeforePaint;
 
   /// Reports a newly encoded frame, before its asynchronous upload completes.
@@ -200,6 +248,9 @@ class MegaSpriteShaderPainter extends CustomPainter {
     _encoder = null;
   }
 
+  /// Releases the current texture and discards any upload completing later.
+  ///
+  /// The caller retains ownership of [atlas], [shader] and the input buffers.
   void dispose() {
     _disposed = true;
     _reset();

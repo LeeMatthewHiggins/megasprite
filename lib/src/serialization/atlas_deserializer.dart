@@ -4,29 +4,43 @@ import 'dart:ui';
 import 'package:megasprite/src/atlas/atlas_result.dart';
 import 'package:megasprite/src/sprite.dart';
 
+/// The ordered pages and named frames of a parsed JSON atlas.
 class AtlasDescriptor {
+  /// Pairs an ordered page list with its identifier-to-frame mapping.
   const AtlasDescriptor({
     required this.pages,
     required this.sprites,
   });
 
+  /// Image references in the order used by [SpriteDescriptor.pageIndex].
   final List<PageDescriptor> pages;
+
+  /// All frame records keyed by sprite identifier, including aliases.
   final Map<String, SpriteDescriptor> sprites;
 }
 
+/// One image reference with its expected dimensions in pixels.
 class PageDescriptor {
+  /// Records a page path and the expected size of its decoded image.
   const PageDescriptor({
     required this.imagePath,
     required this.width,
     required this.height,
   });
 
+  /// Image path from the descriptor, usually relative to the JSON file.
   final String imagePath;
+
+  /// Expected image width in pixels.
   final int width;
+
+  /// Expected image height in pixels.
   final int height;
 }
 
+/// Stored rectangle in page coordinates, plus optional trim metadata.
 class SpriteDescriptor {
+  /// Describes one frame as stored, with optional upright crop offsets.
   const SpriteDescriptor({
     required this.pageIndex,
     required this.x,
@@ -40,26 +54,53 @@ class SpriteDescriptor {
     this.originalHeight,
   });
 
+  /// Zero-based index into [AtlasDescriptor.pages].
   final int pageIndex;
+
+  /// Left edge of the packed rectangle in page pixels.
   final int x;
+
+  /// Top edge of the packed rectangle in page pixels.
   final int y;
+
+  /// Stored width in pixels. For a rotated frame this is its upright height.
   final int width;
+
+  /// Stored height in pixels. For a rotated frame this is its upright width.
   final int height;
+
+  /// Whether the page stores this frame 90 degrees clockwise.
   final bool rotated;
+
+  /// Columns trimmed from the left of the upright source.
   final int trimOffsetX;
+
+  /// Rows trimmed from the top of the upright source.
   final int trimOffsetY;
+
+  /// Width before trimming, or null to use the upright frame width.
   final int? originalWidth;
+
+  /// Height before trimming, or null to use the upright frame height.
   final int? originalHeight;
 
+  /// Keeps the source packed and restores upright destination dimensions.
+  ///
+  /// Both rectangles start at the packed coordinates. Use
+  /// [Sprite.copyWithPosition] to position the sprite in a scene.
   SpriteLocation toSpriteLocation() {
+    final logicalWidth = rotated ? height : width;
+    final logicalHeight = rotated ? width : height;
+    final fullWidth = originalWidth ?? logicalWidth;
+    final fullHeight = originalHeight ?? logicalHeight;
     return SpriteLocation(
       pageIndex: pageIndex,
       sprite: Sprite(
         rect: Rect.fromLTWH(
           x.toDouble(),
           y.toDouble(),
-          width.toDouble(),
-          height.toDouble(),
+          logicalWidth.toDouble(),
+          logicalHeight.toDouble(),
         ),
         sourceRect: Rect.fromLTWH(
           x.toDouble(),
@@ -69,22 +110,33 @@ class SpriteDescriptor {
         ),
         trimOffsetX: trimOffsetX,
         trimOffsetY: trimOffsetY,
-        originalWidth: originalWidth,
-        originalHeight: originalHeight,
+        originalWidth: fullWidth,
+        originalHeight: fullHeight,
         rotated: rotated,
       ),
       trimOffsetX: trimOffsetX,
       trimOffsetY: trimOffsetY,
-      originalWidth: originalWidth ?? width,
-      originalHeight: originalHeight ?? height,
+      originalWidth: fullWidth,
+      originalHeight: fullHeight,
       rotated: rotated,
     );
   }
 }
 
+/// Reads MegaSprite JSON metadata without loading image pages.
+///
+/// [detectFormat] identifies the top-level shape only. [deserialize] expects
+/// the matching schema. For a ZIP containing both images and metadata, use
+/// the package's ZipAtlasLoader instead.
 abstract class AtlasDeserializer {
+  /// Parses [content] using this reader’s JSON schema.
+  ///
+  /// The caller is responsible for matching the schema and verifying the
+  /// page images. Invalid JSON throws [FormatException]. Missing or mistyped
+  /// fields can produce a [TypeError].
   AtlasDescriptor deserialize(String content);
 
+  /// Selects the reader for [format].
   static AtlasDeserializer create(DeserializerFormat format) {
     return switch (format) {
       DeserializerFormat.texturePackerJson => TexturePackerDeserializer(),
@@ -92,9 +144,14 @@ abstract class AtlasDeserializer {
     };
   }
 
+  /// Infers a format from the top-level keys of [content].
+  ///
+  /// Returns null for invalid JSON or an unrecognized object. A recognized
+  /// object can still contain missing or malformed frame data.
   static DeserializerFormat? detectFormat(String content) {
     try {
-      final json = jsonDecode(content) as Map<String, dynamic>;
+      final json = jsonDecode(content);
+      if (json is! Map<String, dynamic>) return null;
       if (json.containsKey('frames') && json.containsKey('meta')) {
         return DeserializerFormat.texturePackerJson;
       }
@@ -108,12 +165,18 @@ abstract class AtlasDeserializer {
   }
 }
 
+/// JSON formats read by MegaSprite. YAML is export-only.
 enum DeserializerFormat {
+  /// Keyed `frames` with the page list in `meta.pages`.
   texturePackerJson,
+
+  /// Compact `sprites` records with a top-level `pages` array.
   minimalJson,
 }
 
+/// Reads the TexturePacker-style object with keyed frames and `meta.pages`.
 class TexturePackerDeserializer implements AtlasDeserializer {
+  /// Reads keyed frames and defaults missing page indices to the first page.
   @override
   AtlasDescriptor deserialize(String content) {
     final json = jsonDecode(content) as Map<String, dynamic>;
@@ -162,7 +225,9 @@ class TexturePackerDeserializer implements AtlasDeserializer {
   }
 }
 
+/// Reads MegaSprite's compact `pages` and `sprites` metadata.
 class MinimalJsonDeserializer implements AtlasDeserializer {
+  /// Reads compact frame records, defaulting absent crop offsets to zero.
   @override
   AtlasDescriptor deserialize(String content) {
     final json = jsonDecode(content) as Map<String, dynamic>;

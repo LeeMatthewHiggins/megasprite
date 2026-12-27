@@ -1,0 +1,34 @@
+# Ship the library, runtime shader, example source and package documentation.
+# The independent Flutter editor and native runner projects live on GitHub.
+/tool/
+/web/
+/macos/
+/example/android/
+/example/ios/
+/example/linux/
+/example/macos/
+/example/web/
+/example/windows/
+/example/tool/
+/example/test/
+/test/
+/skills/
+/.github/
+/.agents/
+/.claude/
+/.codex/
+/.vscode/
+/AGENTS.md
+/CONTRIBUTING.md
+/doc/api/
+/pubspec.lock
+/example/pubspec.lock
+**/.dart_tool/
+**/.flutter-plugins*
+**/.idea/
+**/build/
+**/coverage/
+*.iml
+*.log
+.DS_Store
+/doc/api-review.md

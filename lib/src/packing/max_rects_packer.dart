@@ -5,14 +5,25 @@ import 'package:megasprite/src/models/sprite_frame.dart';
 import 'package:megasprite/src/packing/free_rect.dart';
 import 'package:megasprite/src/packing/packing_strategy.dart';
 
+/// Packs a page with the MaxRects best short side fit heuristic.
+///
+/// Frames are tried in descending order of their longest side. For each
+/// frame the packer chooses the fitting free rectangle with the smallest
+/// remaining gap along either axis. The input list retains its order.
 class MaxRectsPacker implements PackingStrategy {
   List<FreeRect> _freeRects = [];
 
+  /// Clears the list of available rectangles.
   @override
   void reset() {
     _freeRects = [];
   }
 
+  /// Starts with a fresh page and reserves [padding] pixels to the right
+  /// and below each placement. Supply nonnegative padding.
+  ///
+  /// Empty frames receive a zero-area placement at the origin. Frames that
+  /// do not fit are returned in [PackingResult.overflow].
   @override
   PackingResult pack({
     required List<SpriteFrame> sprites,

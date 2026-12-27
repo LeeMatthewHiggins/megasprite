@@ -1,14 +1,25 @@
 name: megasprite
-description: GPU-accelerated sprite rendering system using spatial binning and fragment shaders
-version: 0.1.0
+description: Build texture atlases and render Flutter sprites with drawRawAtlas or an experimental batched fragment shader.
+version: 0.2.0
 repository: https://github.com/LeeMatthewHiggins/megasprite
+
+issue_tracker: https://github.com/LeeMatthewHiggins/megasprite/issues
+topics:
+  - sprites
+  - texture-atlas
+  - game-development
+  - rendering
+  - shaders
+screenshots:
+  - description: Two sprite stacks with shaded edges and a translucent distance field view.
+    path: example/assets/stacks.png
 
 environment:
   sdk: ^3.5.0
   flutter: ">=3.24.0"
 
 dependencies:
-  archive: ^3.6.1
+  archive: ^4.0.9
   flutter:
     sdk: flutter
 

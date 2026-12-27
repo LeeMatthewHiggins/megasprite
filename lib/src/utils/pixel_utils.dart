@@ -86,8 +86,7 @@ abstract final class PixelUtils {
     final trimmedPixels = Uint8List(trimWidth * trimHeight * bytesPerPixel);
 
     for (var y = 0; y < trimHeight; y++) {
-      final srcRowStart =
-          ((trimY + y) * sourceWidth + trimX) * bytesPerPixel;
+      final srcRowStart = ((trimY + y) * sourceWidth + trimX) * bytesPerPixel;
       final dstRowStart = y * trimWidth * bytesPerPixel;
       final rowBytes = trimWidth * bytesPerPixel;
 

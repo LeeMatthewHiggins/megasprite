@@ -1,21 +1,38 @@
+import 'dart:convert';
+
 import 'package:megasprite/src/atlas/atlas_result.dart';
 import 'package:megasprite/src/models/packed_sprite.dart';
 
+/// Atlas metadata formats. Only the two JSON formats can be loaded back.
 enum SerializerFormat {
+  /// Keyed `frames`, with page names and sizes in `meta.pages`.
   texturePackerJson('json'),
+
+  /// Compact `sprites` records, with image references in `pages`.
   minimalJson('json'),
+
+  /// Human-readable, export-only description.
   yaml('yaml');
 
   const SerializerFormat(this.fileExtension);
 
+  /// Descriptor filename extension without the leading dot.
   final String fileExtension;
 }
 
+/// Serializes placements, aliases and page references without image data.
 abstract class AtlasSerializer {
+  /// Encodes [result] as text without reading or modifying the page images.
+  ///
+  /// Page paths use [imageBaseName], a zero-based index and `.png`.
+  /// For example, `tiles/` produces `tiles/0.png` for the first page.
+  /// When saving separate files, use those same paths for the PNG images.
   String serialize(AtlasResult result, String imageBaseName);
 
+  /// Extension for the serialized descriptor, without a leading dot.
   String get fileExtension;
 
+  /// Selects the metadata writer for [format].
   static AtlasSerializer create(SerializerFormat format) {
     return switch (format) {
       SerializerFormat.texturePackerJson => TexturePackerSerializer(),
@@ -25,10 +42,13 @@ abstract class AtlasSerializer {
   }
 }
 
+/// Emits a TexturePacker-style JSON object with MegaSprite page indices.
 class TexturePackerSerializer implements AtlasSerializer {
+  /// The JSON descriptor extension.
   @override
   String get fileExtension => 'json';
 
+  /// Includes upright source sizes, trim bounds and the page index per frame.
   @override
   String serialize(AtlasResult result, String imageBaseName) {
     final buffer = StringBuffer()
@@ -45,7 +65,12 @@ class TexturePackerSerializer implements AtlasSerializer {
       for (final alias in page.aliases) {
         if (!first) buffer.writeln(',');
         first = false;
-        _writeFrame(buffer, alias.identifier, alias.packedSprite, page.pageIndex);
+        _writeFrame(
+          buffer,
+          alias.identifier,
+          alias.packedSprite,
+          page.pageIndex,
+        );
       }
     }
 
@@ -62,7 +87,7 @@ class TexturePackerSerializer implements AtlasSerializer {
       if (i > 0) buffer.write(', ');
       final page = result.pages[i];
       buffer
-        ..write('{"image": "$imageBaseName$i.png", ')
+        ..write('{"image": ${jsonEncode('$imageBaseName$i.png')}, ')
         ..write('"size": {"w": ${page.width}, "h": ${page.height}}}');
     }
 
@@ -83,7 +108,7 @@ class TexturePackerSerializer implements AtlasSerializer {
     final trimRect = packed.frame.trimRect;
 
     buffer
-      ..writeln('    "$identifier": {')
+      ..writeln('    ${jsonEncode(identifier)}: {')
       ..writeln('      "frame": {"x": ${packed.x}, "y": ${packed.y}, '
           '"w": ${packed.packedWidth}, "h": ${packed.packedHeight}},')
       ..writeln('      "rotated": ${packed.rotated},')
@@ -97,10 +122,13 @@ class TexturePackerSerializer implements AtlasSerializer {
   }
 }
 
+/// Emits compact JSON, omitting default rotation and trim fields.
 class MinimalJsonSerializer implements AtlasSerializer {
+  /// The JSON descriptor extension.
   @override
   String get fileExtension => 'json';
 
+  /// Stores each sprite in a compact record keyed by its identifier.
   @override
   String serialize(AtlasResult result, String imageBaseName) {
     final buffer = StringBuffer()
@@ -111,7 +139,7 @@ class MinimalJsonSerializer implements AtlasSerializer {
       final page = result.pages[i];
       if (i > 0) buffer.writeln(',');
       buffer
-        ..write('    {"image": "$imageBaseName$i.png", ')
+        ..write('    {"image": ${jsonEncode('$imageBaseName$i.png')}, ')
         ..write('"width": ${page.width}, "height": ${page.height}}');
     }
 
@@ -130,7 +158,12 @@ class MinimalJsonSerializer implements AtlasSerializer {
       for (final alias in page.aliases) {
         if (!first) buffer.writeln(',');
         first = false;
-        _writeSprite(buffer, alias.identifier, alias.packedSprite, page.pageIndex);
+        _writeSprite(
+          buffer,
+          alias.identifier,
+          alias.packedSprite,
+          page.pageIndex,
+        );
       }
     }
 
@@ -151,7 +184,7 @@ class MinimalJsonSerializer implements AtlasSerializer {
     final trimRect = packed.frame.trimRect;
 
     buffer
-      ..write('    "$identifier": {')
+      ..write('    ${jsonEncode(identifier)}: {')
       ..write('"p": $pageIndex, ')
       ..write('"x": ${packed.x}, "y": ${packed.y}, ')
       ..write('"w": ${packed.packedWidth}, "h": ${packed.packedHeight}');
@@ -163,17 +196,22 @@ class MinimalJsonSerializer implements AtlasSerializer {
     if (trimRect.isTrimmed) {
       buffer
         ..write(', "ox": ${trimRect.offsetX}, "oy": ${trimRect.offsetY}')
-        ..write(', "ow": ${trimRect.originalWidth}, "oh": ${trimRect.originalHeight}');
+        ..write(
+          ', "ow": ${trimRect.originalWidth}, "oh": ${trimRect.originalHeight}',
+        );
     }
 
     buffer.write('}');
   }
 }
 
+/// Emits YAML with double-quoted names so strings like `true` stay strings.
 class YamlSerializer implements AtlasSerializer {
+  /// The YAML descriptor extension.
   @override
   String get fileExtension => 'yaml';
 
+  /// Writes a page list and a sprite mapping for external tools.
   @override
   String serialize(AtlasResult result, String imageBaseName) {
     final buffer = StringBuffer()..writeln('pages:');
@@ -181,7 +219,7 @@ class YamlSerializer implements AtlasSerializer {
     for (var i = 0; i < result.pages.length; i++) {
       final page = result.pages[i];
       buffer
-        ..writeln('  - image: $imageBaseName$i.png')
+        ..writeln('  - image: ${jsonEncode('$imageBaseName$i.png')}')
         ..writeln('    width: ${page.width}')
         ..writeln('    height: ${page.height}');
     }
@@ -195,7 +233,12 @@ class YamlSerializer implements AtlasSerializer {
         _writeSprite(buffer, packed.identifier, packed, page.pageIndex);
       }
       for (final alias in page.aliases) {
-        _writeSprite(buffer, alias.identifier, alias.packedSprite, page.pageIndex);
+        _writeSprite(
+          buffer,
+          alias.identifier,
+          alias.packedSprite,
+          page.pageIndex,
+        );
       }
     }
 
@@ -211,7 +254,7 @@ class YamlSerializer implements AtlasSerializer {
     final trimRect = packed.frame.trimRect;
 
     buffer
-      ..writeln('  $identifier:')
+      ..writeln('  ${jsonEncode(identifier)}:')
       ..writeln('    page: $pageIndex')
       ..writeln('    x: ${packed.x}')
       ..writeln('    y: ${packed.y}')
@@ -228,7 +271,9 @@ class YamlSerializer implements AtlasSerializer {
         ..writeln('      x: ${trimRect.offsetX}')
         ..writeln('      y: ${trimRect.offsetY}')
         ..writeln('      originalWidth: ${trimRect.originalWidth}')
-        ..writeln('      originalHeight: ${trimRect.originalHeight}');
+        ..writeln(
+          '      originalHeight: ${trimRect.originalHeight}',
+        );
     }
   }
 }

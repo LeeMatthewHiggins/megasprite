@@ -31,11 +31,15 @@ void main() {
 
   fragColor = vec4(0.0);
   for (int i = 0; i < kMaxSpritesPerCell; i++) {
-    if (float(i) >= count || fragColor.a >= 0.99) break;
+    if (float(i) >= count || fragColor.a >= 1.0) break;
+
+    // As in drawRawAtlas, later submissions cover earlier ones. Visit the
+    // front first so a fully opaque stack can skip all remaining samples.
+    float slot = count - 1.0 - float(i);
 
     // Reject misses using just the position texel. The grid already clips
     // each fragment to this cell, including sprites spanning multiple cells.
-    float row = float(i) * stride + 1.5;
+    float row = slot * stride + 1.5;
     vec4 pos = floor(texture(uPositionData, vec2(u, row * texel.y)) * 255.0 + 0.5);
     vec2 local = pixelInCell - (pos.rg - kSignedByteOffset);
     vec2 destSize = compact ? uSharedDestination : pos.ba;
@@ -59,6 +63,8 @@ void main() {
     }
 
     vec4 color = texture(uAtlasTexture, (atlasPos + uv * atlasSize) / uAtlasSize);
-    fragColor = mix(fragColor, color, color.a);
+    // Flutter samples are premultiplied. Only the uncovered fraction of
+    // this background layer contributes to the accumulated foreground.
+    fragColor += (1.0 - fragColor.a) * color;
   }
 }
