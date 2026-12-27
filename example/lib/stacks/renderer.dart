@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:megasprite/megasprite.dart';
 import 'package:megasprite_example/stacks/sheets.dart';
 
@@ -80,10 +81,15 @@ class StackRenderer {
       ..setFloat(0, image.width.toDouble())
       ..setFloat(1, image.height.toDouble())
       ..setFloat(8, tileSize.toDouble())
-      ..setFloat(9, fieldSpread)
-      ..setImageSampler(0, image)
-      ..setImageSampler(1, sheets.field);
+      ..setFloat(9, fieldSpread);
+    if (!kIsWeb) _bindSheets();
     _paint.shader = _shader;
+  }
+
+  void _bindSheets() {
+    _shader
+      ..setImageSampler(0, sheets.atlas.image)
+      ..setImageSampler(1, sheets.field);
   }
 
   /// Compiled once and shared between renderers.
@@ -144,6 +150,9 @@ class StackRenderer {
       ..setFloat(11, view.width)
       ..setFloat(12, view.crt ? 1 : 0);
     final radius = half * (s.abs() + c.abs());
+    // CanvasKit can release sampler handles between frames. Bind the same
+    // two images at draw time on web, without recomputing either sheet.
+    if (kIsWeb) _bindSheets();
     canvas.drawRect(
       Rect.fromLTRB(
         -radius,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:megasprite_example/crt.dart';
 import 'package:megasprite_example/stacks/renderer.dart';
 import 'package:megasprite_example/stacks/sheets.dart';
 
@@ -38,7 +39,7 @@ class _StackLabPageState extends State<StackLabPage>
   double _width = 1;
   double _pitch = .53;
   bool _solo = false;
-  bool _crt = false;
+  final _crt = CrtFilter();
   bool _playing = true;
   Object? _error;
 
@@ -95,6 +96,7 @@ class _StackLabPageState extends State<StackLabPage>
   @override
   void dispose() {
     _turn.dispose();
+    _crt.dispose();
     for (final renderer in _renderers.values) {
       renderer.dispose();
       renderer.sheets.dispose();
@@ -168,7 +170,6 @@ class _StackLabPageState extends State<StackLabPage>
       spacing: _spacing,
       width: _width,
       solo: _solo,
-      crt: _crt,
     );
     final stage = GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -184,7 +185,10 @@ class _StackLabPageState extends State<StackLabPage>
         children: [
           RepaintBoundary(
             child: CustomPaint(
-              painter: _Stage(_renderers[_model]!, view, _turn),
+              painter: _crt.wrap(
+                _Stage(_renderers[_model]!, view, _turn),
+                background: _background,
+              ),
             ),
           ),
           Positioned(
@@ -233,7 +237,6 @@ class _StackLabPageState extends State<StackLabPage>
                   selected: _style == style,
                   onSelected: (_) => setState(() {
                     _style = style;
-                    if (style == StackStyle.atlas) _crt = false;
                   }),
                 ),
             ],
@@ -266,11 +269,7 @@ class _StackLabPageState extends State<StackLabPage>
           if (_style.index >= StackStyle.bevel.index)
             _slider('Edge width', _width, .4, 3, (v) => _width = v),
           const Divider(height: 24),
-          _toggle(
-            'CRT after composition',
-            _crt,
-            _style == StackStyle.atlas ? null : (v) => _crt = v,
-          ),
+          CrtControls(filter: _crt),
         ],
       ),
     );

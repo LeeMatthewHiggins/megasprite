@@ -4,9 +4,11 @@
 
 - Added `MegaSpriteLayer`, a Flutter widget that owns and disposes its Atlas painter. The caller retains ownership of the atlas.
 - Added reusable `SpriteBatch` input, `MegaSpriteShaderPainter.loadProgram()`, grid size checks, upload completion, generation IDs and coverage metrics.
+- Added `SpriteGrid<T>` and `GridCell` to load world cells around the camera, prefetch along its path, respect world bounds and release evicted resources.
 - Packed cell counts and sprite references into a single variable-height texture. Homogeneous batches can use one or two texels per reference.
 - Fixed source-over blending and draw order for partially transparent and overlapping layers. Fixed independent trim scaling, rotated geometry and scaled trim detection.
 - Added an example gallery with Orbit, Stack lab, Pack and reload, and file drop. Stack lab includes a per-slice signed distance transform and an example shader with a final CRT effect.
+- Added the Idea gallery and Shadow grid examples for exploring layered materials, reflections, lighting, cuts and world streaming.
 
 ### Building and loading
 

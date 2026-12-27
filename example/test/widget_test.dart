@@ -3,10 +3,12 @@ import 'package:megasprite_example/atlas_round_trip.dart';
 import 'package:megasprite_example/main.dart';
 
 void main() {
-  testWidgets('Gallery links to all four demos', (tester) async {
+  testWidgets('Gallery links to all six demos', (tester) async {
     await tester.pumpWidget(const MegaSpriteExampleApp());
     for (final name in [
       'MegaSprite',
+      'Idea gallery',
+      'Shadow grid',
       'Orbit',
       'Stack lab',
       'Pack and reload',
@@ -14,6 +16,7 @@ void main() {
     ]) {
       expect(find.text(name), findsOneWidget);
     }
+    await tester.ensureVisible(find.text('Drop a file'));
     await tester.tap(find.text('Drop a file'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Drop an image'), findsOneWidget);

@@ -6,14 +6,17 @@ import 'package:megasprite_example/stacks/beacon.dart';
 import 'package:megasprite_example/stacks/distance_field.dart';
 import 'package:megasprite_example/stacks/roadster.dart';
 
-/// Both models use the same tile size and eight columns per sheet.
+/// Slices in Stack lab and the idea gallery share this square tile size.
 const tileSize = 96;
 
 /// Distance range on either side of an edge, in source pixels.
 const fieldSpread = 8.0;
 
-const _columns = 8;
-const _width = tileSize * _columns;
+/// Number of consecutive slices in a row.
+const sheetColumns = 8;
+
+/// Width of a colour or field sheet, in pixels.
+const sheetWidth = tileSize * sheetColumns;
 
 /// Original models. Layer zero touches the ground.
 enum StackModel {
@@ -40,8 +43,8 @@ enum StackModel {
 
 /// Atlas coordinates shared by the colour sheet and the field sheet.
 ui.Rect sourceTile(int z) => ui.Rect.fromLTWH(
-      (z % _columns) * tileSize.toDouble(),
-      (z ~/ _columns) * tileSize.toDouble(),
+      (z % sheetColumns) * tileSize.toDouble(),
+      (z ~/ sheetColumns) * tileSize.toDouble(),
       tileSize.toDouble(),
       tileSize.toDouble(),
     );
@@ -62,7 +65,8 @@ class StackSheets {
   /// Rasterize once, then bake each tile independently off the UI isolate
   /// on native platforms. There is no pixel readback in the animation loop.
   static Future<StackSheets> bake(StackModel model) async {
-    final height = ((model.layers + _columns - 1) ~/ _columns) * tileSize;
+    final height =
+        ((model.layers + sheetColumns - 1) ~/ sheetColumns) * tileSize;
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     for (var z = 0; z < model.layers; z++) {
@@ -77,14 +81,14 @@ class StackSheets {
     final picture = recorder.endRecording();
     final ui.Image colour;
     try {
-      colour = await picture.toImage(_width, height);
+      colour = await picture.toImage(sheetWidth, height);
     } finally {
       picture.dispose();
     }
     try {
       final rgba = (await colour.toByteData())!;
-      final field = await compute(_bakeField, rgba.buffer.asUint8List());
-      final image = await _toImage(field, height);
+      final field = await compute(bakeStackField, Uint8List.sublistView(rgba));
+      final image = await uploadStackSheet(field);
       return StackSheets._(model, SpriteAtlas(image: colour), image);
     } on Object {
       colour.dispose();
@@ -99,15 +103,19 @@ class StackSheets {
   }
 }
 
-Uint8List _bakeField(Uint8List pixels) {
+/// Compute a signed distance field and its XY gradient for each tile.
+///
+/// [pixels] must be a sheet of RGBA tiles. A nonzero fourth byte marks
+/// occupied pixels, which lets a material ID serve as the source mask.
+Uint8List bakeStackField(Uint8List pixels) {
   const side = tileSize;
   final mask = Uint8List(side * side);
   final result = Uint8List(pixels.length);
   for (var z = 0; z < pixels.length ~/ (side * side * 4); z++) {
-    final origin = (z ~/ _columns * _width + z % _columns) * side;
+    final origin = (z ~/ sheetColumns * sheetWidth + z % sheetColumns) * side;
     for (var y = 0; y < side; y++) {
       for (var x = 0; x < side; x++) {
-        mask[y * side + x] = pixels[4 * (origin + y * _width + x) + 3];
+        mask[y * side + x] = pixels[4 * (origin + y * sheetWidth + x) + 3];
       }
     }
     final field = signedDistanceField(mask, side, side);
@@ -118,7 +126,7 @@ Uint8List _bakeField(Uint8List pixels) {
     for (var y = 0; y < side; y++) {
       for (var x = 0; x < side; x++) {
         final i = y * side + x;
-        final p = 4 * (origin + y * _width + x);
+        final p = 4 * (origin + y * sheetWidth + x);
         result[p] = field[i];
         result[p + 1] = x == 0 || x == side - 1
             ? 128
@@ -133,14 +141,19 @@ Uint8List _bakeField(Uint8List pixels) {
   return result;
 }
 
-Future<ui.Image> _toImage(Uint8List bytes, int height) async {
+/// Upload an RGBA sheet without resampling. The caller owns the image.
+Future<ui.Image> uploadStackSheet(
+  Uint8List bytes, {
+  int width = sheetWidth,
+}) async {
+  final height = bytes.length ~/ (4 * width);
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   ui.ImageDescriptor? descriptor;
   ui.Codec? codec;
   try {
     descriptor = ui.ImageDescriptor.raw(
       buffer,
-      width: _width,
+      width: width,
       height: height,
       pixelFormat: ui.PixelFormat.rgba8888,
     );
