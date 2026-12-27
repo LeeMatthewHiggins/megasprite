@@ -6,7 +6,7 @@ Draw sprites from a texture atlas in Flutter. Start with a widget, keep a painte
 
 ## Try it
 
-From a checkout, open the gallery with the following commands. The first three examples generate their own artwork.
+From a checkout, open the gallery with the following commands. All examples except Drop a file generate their own artwork.
 
 ```sh
 cd example
@@ -19,6 +19,8 @@ flutter run
 | [Orbit](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/quick_start.dart) | Switch between Atlas and Shader with 2,048 moving sprites. |
 | [Pack and reload](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/atlas_round_trip.dart) | Pack three PNGs, export a ZIP, reload it and draw a `MegaSpriteLayer`. |
 | [Stack lab](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/stack_lab.dart) | Rotate 32 and 48 stacked slices, inspect a signed distance field and apply an effect to the whole stack. |
+| [Idea gallery](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/idea-gallery.md) | Try per-layer effects, edit [stack materials](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/stack-materials.md) and cut through a lit temple. |
+| [Shadow grid](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/shadow_grid.dart) | Pan across islands, watch the grid load nearby cells and revisit an island after editing it. |
 | [Drop a file](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/drop_demo.dart) | Animate a local image or a single-page atlas ZIP on desktop. |
 
 ## Install
@@ -148,6 +150,58 @@ MegaSpriteShaderPainter scrollingGrid(
 - A cell retains the first 255 intersecting references. A sprite crossing several cells needs a slot in each. `onFrameDrawn` reports the actual generation and its `coverage`. Check both `partialSprites` and `droppedSprites`. `supportsGrid(size, cellSize)` checks texture dimensions only.
 - Use integer destinations 1–255 px wide and high. Origins relative to **each** intersected cell must fit −128…127 on both axes. Source sizes must fit 1–8191 px. Out-of-range values can be quantized, clamped or truncated. Use Atlas for geometry beyond these limits.
 - The batch encoder selects one, two or three RGBA texels per retained reference. Uniform unrotated sources share dimensions. Matching destination sizes and source origins in 0–255 enable one texel. A late mismatch may require repacking. List input uses three texels.
+
+## Stream a world as the camera moves
+
+`SpriteGrid<T>` loads resources in square world cells. It works with either renderer. The shader painter still uses its own screen cells for drawing. Keep one grid per scene and call `grid.update(camera)` when the camera moves or the viewport changes size.
+
+This example uses one independently owned 256 × 256 image per cell at 1× zoom. Pass the grid to `CustomPainter` as its `repaint` argument so new images appear as they arrive. Also repaint on camera motion, since the camera can move without changing the set of visible cells.
+
+```dart
+import 'dart:ui' as ui;
+import 'package:megasprite/megasprite.dart';
+
+SpriteGrid<ui.Image> worldGrid(Future<ui.Image> Function(GridCell) load) {
+  return SpriteGrid<ui.Image>(
+    cellSize: 256,
+    load: load,
+    unload: (image) => image.dispose(),
+  );
+}
+
+void paintWorld(ui.Canvas canvas, ui.Rect camera, SpriteGrid<ui.Image> grid) {
+  final paint = ui.Paint();
+  for (final cell in grid.visible) {
+    final image = grid.loaded[cell];
+    if (image == null) continue; // Still loading or listed in grid.errors.
+    final origin = ui.Offset(cell.x * grid.cellSize, cell.y * grid.cellSize);
+    canvas.drawImage(image, origin - camera.topLeft, paint);
+  }
+}
+```
+
+World coordinates can be negative. The viewport excludes its right and bottom edges. By default the grid requests only intersecting cells and runs at most two loads at once. Set `padding` in world units to include nearby cells for overhanging sprites or shadow casters. Use `grid.needed` to process those neighbours.
+
+For fast scrolling, pass the camera velocity in world units per second. At 2,000 units/s this example requests 130 units ahead and retains 24 behind for quick reversals.
+
+```dart
+import 'dart:ui' as ui;
+import 'package:megasprite/megasprite.dart';
+
+void followCamera(SpriteGrid<ui.Image> grid, ui.Rect camera, ui.Offset velocity) {
+  grid.update(
+    camera,
+    velocity: velocity,
+    lookAhead: const Duration(milliseconds: 65),
+    trail: const Duration(milliseconds: 12),
+    bounds: const ui.Rect.fromLTWH(0, 0, 4096, 4096),
+  );
+}
+```
+
+The grid loads visible cells first, then the closest neighbours. Each direction is capped at one cell of travel by default. Set `maxLead` to change that distance. Optional `bounds` clip both the visible and predicted regions. Pass zero velocity on stops, zoom changes or teleports. See the [velocity estimator](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/ideas/camera_velocity.dart) and [continuous pan benchmark](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/tool/PAN.md).
+
+The grid drops obsolete queued work and calls `unload` on each evicted resource, including late results. Use `grid.retry()` for failed loads and `grid.dispose()` on teardown. Await `grid.idle` when tests or shared assets need outstanding loads to finish. Keep persistent edits outside the grid, as the [island controller](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/ideas/island_grid.dart) does for cut history.
 
 ## Build, export and reload
 

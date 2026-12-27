@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:megasprite_example/atlas_round_trip.dart';
 import 'package:megasprite_example/drop_demo.dart';
+import 'package:megasprite_example/idea_gallery.dart';
 import 'package:megasprite_example/quick_start.dart';
+import 'package:megasprite_example/shadow_grid.dart';
 import 'package:megasprite_example/stack_lab.dart';
 
 void main() => runApp(const MegaSpriteExampleApp());
@@ -62,6 +64,18 @@ class _Gallery extends StatelessWidget {
                   'assets/stacks.png',
                   semanticLabel:
                       'Stacked lighthouse, roadster and contour view',
+                ),
+                demo(
+                  Icons.view_in_ar_rounded,
+                  'Idea gallery',
+                  'Mix lights, bend a lighthouse and explore a turtle.',
+                  const IdeaGallery(),
+                ),
+                demo(
+                  Icons.grid_view_rounded,
+                  'Shadow grid',
+                  'Stream lit islands as you pan, zoom and cut the stone.',
+                  const ShadowGridPage(),
                 ),
                 demo(
                   Icons.auto_awesome,

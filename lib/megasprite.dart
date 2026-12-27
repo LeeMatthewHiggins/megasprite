@@ -2,6 +2,7 @@
 ///
 /// Start with `MegaSpriteLayer` for ordinary placement, or keep a
 /// `MegaSpriteShaderPainter` and `SpriteBatch` for high update rates.
+/// Use `SpriteGrid` to load and release resources as the camera moves.
 /// `AtlasBuilder` packs images and `ZipAtlasLoader` reads saved atlases.
 library;
 
@@ -30,5 +31,6 @@ export 'src/sprite.dart';
 export 'src/sprite_atlas.dart';
 export 'src/sprite_batch.dart';
 export 'src/sprite_effect.dart';
+export 'src/sprite_grid.dart';
 export 'src/sprite_metrics.dart';
 export 'src/utils/megasprite_exception.dart';

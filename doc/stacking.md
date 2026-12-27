@@ -1,5 +1,9 @@
 # Sprite stacks and per-layer distance fields
 
+See the [idea gallery](idea-gallery.md) for twelve experiments, including six lighthouse materials and a destructible temple with live and baked lighting.
+
+The [stack materials experiment](stack-materials.md) adds an independent material ID per voxel, live metallic-roughness shading and an optional layer override to the destructible temple.
+
 [Stack lab](../example/lib/stack_lab.dart) draws a 48-slice lighthouse and a 32-slice rally car. Rotate the model, increase the spacing, then solo a slice. In **Field**, the warm side of the ivory boundary lies inside the shape. Switch to **Contour** and turn solo off to see the edges of the lower layers through the upper ones.
 
 ## Data and cost
@@ -16,7 +20,8 @@ The [renderer](../example/lib/stacks/renderer.dart) feeds the same tiles to two 
 The [experimental stack shader](../example/shaders/stack.frag) projects each fragment back into each tile, starting at the top. A fully opaque foreground ends the loop. The colour contribution from the next premultiplied sample is `(1 - accumulatedAlpha) * sample`. Nearest sampling preserves the pixel-art edges. Tie-breaking at exact texel boundaries can differ from Atlas.
 
 - Edit `shadeLayer` to change a single slice. Bevel rotates the stored gradient into the light's coordinate system. Contour changes opacity as a function of the absolute distance. Field shows signed distances.
-- Edit `finishStack` to change the combined colour once. CRT preserves alpha. This stage sees the stack at one fragment. A blur across neighbouring pixels or across several stacks would require a different pass.
+- Edit `finishStack` to change the combined colour at one fragment. Its optional scanlines preserve alpha.
+- Turn on **CRT after composition** to apply the [DartDoom display pass](idea-gallery.md#crt-display) to the entire scene, including the background. It can sample neighbouring pixels and works with both Atlas and shader rendering.
 
 This shader is an example, with its own fixed loop bound and projection. It does not change the package shader's 255 references per cell. A missing opaque layer can be invisible in the final image. The [engine tests](https://github.com/LeeMatthewHiggins/megasprite/blob/main/test/rendering/stack_blending_test.dart) check order, partial alpha and the first and last retained entries at capacity. The example separately checks aligned view pixels, gradient shading, sign and composition alpha.
 
