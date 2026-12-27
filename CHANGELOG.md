@@ -9,6 +9,7 @@
 - Fixed source-over blending and draw order for partially transparent and overlapping layers. Fixed independent trim scaling, rotated geometry and scaled trim detection.
 - Added an example gallery with Orbit, Stack lab, Pack and reload, and file drop. Stack lab includes a per-slice signed distance transform and an example shader with a final CRT effect.
 - Added the Idea gallery and Shadow grid examples for exploring layered materials, reflections, lighting, cuts and world streaming.
+- Added Ring Miner, a sprite stack game with destructible asteroids, dynamic lights and shadows, and a repeatable flight benchmark.
 
 ### Building and loading
 

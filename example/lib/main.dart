@@ -3,6 +3,7 @@ import 'package:megasprite_example/atlas_round_trip.dart';
 import 'package:megasprite_example/drop_demo.dart';
 import 'package:megasprite_example/idea_gallery.dart';
 import 'package:megasprite_example/quick_start.dart';
+import 'package:megasprite_example/ring_miner.dart';
 import 'package:megasprite_example/shadow_grid.dart';
 import 'package:megasprite_example/stack_lab.dart';
 
@@ -64,6 +65,12 @@ class _Gallery extends StatelessWidget {
                   'assets/stacks.png',
                   semanticLabel:
                       'Stacked lighthouse, roadster and contour view',
+                ),
+                demo(
+                  Icons.rocket_launch_rounded,
+                  'Ring Miner',
+                  'Fly a mining ship, cut asteroids and collect buried ore.',
+                  const RingMiner(),
                 ),
                 demo(
                   Icons.view_in_ar_rounded,

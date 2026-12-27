@@ -24,6 +24,39 @@ const _row = _side + 2 * _pad;
 const _plane = _row * _row;
 const _volumeSize = _plane * (_layers + 2 * _pad);
 
+/// Bake the gallery's normals and ambient visibility for a tiled sprite stack.
+///
+/// [rgba] contains [layers] square tiles of [side] pixels, bottom slice first
+/// in complete rows of [columns]. Any nonzero alpha is solid. The result has
+/// the same layout, with octahedral normals in RG, visibility in B (zero for
+/// air) and opaque alpha, including on empty pixels.
+Uint8List bakeStackSurface(
+  Uint8List rgba, {
+  required int side,
+  required int layers,
+  required int columns,
+}) {
+  if (side <= 0 ||
+      layers <= 0 ||
+      columns <= 0 ||
+      layers % columns != 0 ||
+      rgba.length != side * side * layers * 4) {
+    throw ArgumentError('Expected complete rows of square RGBA tiles');
+  }
+  final row = side + 2 * _pad;
+  final solid = Uint8List(row * row * (layers + 2 * _pad));
+  for (var z = 0; z < layers; z++) {
+    for (var y = 0; y < side; y++) {
+      final base = _volumeRow(y, z, row);
+      final alpha = _atlasRow(y, z, side, columns) + 3;
+      for (var x = 0; x < side; x++) {
+        if (rgba[alpha + x * 4] != 0) solid[base + x] = 1;
+      }
+    }
+  }
+  return _surface(solid, side, layers, columns);
+}
+
 /// Bake normals, local ambient occlusion and height bounds after a carve.
 ///
 /// [voxels] is a 96 × 96 × 40 array in X, Y, Z order, with RGB and one
@@ -41,7 +74,6 @@ LightMaps _bake(Uint8List voxels, Uint8List solid) {
     );
   }
   final colour = Uint8List(voxels.length);
-  final surface = Uint8List(voxels.length);
   final heights = Uint8List(_side * _side * 4);
   for (var i = 3; i < heights.length; i += 4) {
     heights[i] = 255;
@@ -57,7 +89,6 @@ LightMaps _bake(Uint8List voxels, Uint8List solid) {
         final p = row + x * 4;
         final material = colour[p + 3];
         colour[p + 3] = 255;
-        surface[p + 3] = 255;
         if (material == 0) continue;
         solid[base + x] = 1;
         final h = (y * _side + x) * 4;
@@ -67,18 +98,28 @@ LightMaps _bake(Uint8List voxels, Uint8List solid) {
     }
   }
 
-  for (var z = 0; z < _layers; z++) {
-    for (var y = 0; y < _side; y++) {
-      final row = _atlasRow(y, z);
-      final base = _volumeRow(y, z);
-      for (var x = 0; x < _side; x++) {
+  final surface = _surface(solid, _side, _layers, _columns);
+  return (colour: colour, surface: surface, heights: heights);
+}
+
+Uint8List _surface(Uint8List solid, int side, int layers, int columns) {
+  final surface = Uint8List(side * side * layers * 4);
+  final row = side + 2 * _pad;
+  final plane = row * row;
+  for (var z = 0; z < layers; z++) {
+    for (var y = 0; y < side; y++) {
+      final base = _volumeRow(y, z, row);
+      final atlas = _atlasRow(y, z, side, columns);
+      for (var x = 0; x < side; x++) {
+        final p = atlas + x * 4;
+        surface[p + 3] = 255;
         if (solid[base + x] != 0) {
-          _shade(solid, base + x, surface, row + x * 4);
+          _shade(solid, base + x, surface, p, row, plane);
         }
       }
     }
   }
-  return (colour: colour, surface: surface, heights: heights);
+  return surface;
 }
 
 /// Same record shape as the gallery's Cut, usable from plain Dart probes.
@@ -233,7 +274,7 @@ class EditableTemple {
           final nx = surface[p];
           final ny = surface[p + 1];
           if (occupied) {
-            _shade(_solid, base + x, surface, p);
+            _shade(_solid, base + x, surface, p, _row, _plane);
           } else {
             surface[p] = surface[p + 1] = surface[p + 2] = 0;
           }
@@ -270,10 +311,11 @@ class EditableTemple {
   }
 }
 
-int _atlasRow(int y, int z) =>
-    ((z ~/ _columns * _side + y) * _columns + z % _columns) * _side * 4;
+int _atlasRow(int y, int z, [int side = _side, int columns = _columns]) =>
+    ((z ~/ columns * side + y) * columns + z % columns) * side * 4;
 
-int _volumeRow(int y, int z) => (z + _pad) * _plane + (y + _pad) * _row + _pad;
+int _volumeRow(int y, int z, [int row = _row]) =>
+    ((z + _pad) * row + y + _pad) * row + _pad;
 
 int _gradient(Uint8List s, int i, int axis, int u, int v) {
   final lo = i - axis;
@@ -285,14 +327,14 @@ int _gradient(Uint8List s, int i, int axis, int u, int v) {
       (s[lo + v] - s[hi + v]);
 }
 
-void _shade(Uint8List s, int i, Uint8List output, int p) {
+void _shade(Uint8List s, int i, Uint8List output, int p, int row, int plane) {
   final faces = 6 -
       s[i - 1] -
       s[i + 1] -
-      s[i - _row] -
-      s[i + _row] -
-      s[i - _plane] -
-      s[i + _plane];
+      s[i - row] -
+      s[i + row] -
+      s[i - plane] -
+      s[i + plane];
   if (faces == 0) {
     // A buried sample still counts as occupied for the ray marcher.
     output[p] = output[p + 1] = 128;
@@ -302,9 +344,9 @@ void _shade(Uint8List s, int i, Uint8List output, int p) {
 
   // Differences across the three axes point from occupied to empty space.
   // Tangential neighbours soften stair steps without blurring thin edges.
-  final nx = _gradient(s, i, 1, _row, _plane);
-  final ny = _gradient(s, i, _row, 1, _plane);
-  final nz = _gradient(s, i, _plane, 1, _row);
+  final nx = _gradient(s, i, 1, row, plane);
+  final ny = _gradient(s, i, row, 1, plane);
+  final nz = _gradient(s, i, plane, 1, row);
   final norm = nx.abs() + ny.abs() + nz.abs();
   if (norm == 0) {
     // Isolated samples and symmetric thin sheets default to upward.
@@ -321,12 +363,13 @@ void _shade(Uint8List s, int i, Uint8List output, int p) {
   // Average the hemispheres of exposed faces. This also shades vertical
   // walls inside holes and the undersides of overhangs.
   var blocked = 0;
-  if (s[i - 1] == 0) blocked += _face(s, i, -1, _row, _plane);
-  if (s[i + 1] == 0) blocked += _face(s, i, 1, _row, _plane);
-  if (s[i - _row] == 0) blocked += _face(s, i, -_row, 1, _plane);
-  if (s[i + _row] == 0) blocked += _face(s, i, _row, 1, _plane);
-  if (s[i - _plane] == 0) blocked += _face(s, i, -_plane, 1, _row);
-  if (s[i + _plane] == 0) blocked += _face(s, i, _plane, 1, _row);
+  if (s[i - 1] == 0) blocked += _face(s, i, -1, row, plane, plane);
+  if (s[i + 1] == 0) blocked += _face(s, i, 1, row, plane, plane);
+  if (s[i - row] == 0) blocked += _face(s, i, -row, 1, plane, plane);
+  if (s[i + row] == 0) blocked += _face(s, i, row, 1, plane, plane);
+  // On an underside, upward probes would hit the voxel itself.
+  if (s[i - plane] == 0) blocked += _face(s, i, -plane, 1, row, -plane);
+  if (s[i + plane] == 0) blocked += _face(s, i, plane, 1, row, plane);
   final light = 255 - blocked ~/ faces;
   output[p + 2] = light > 0 ? light : 1;
 }
@@ -334,10 +377,8 @@ void _shade(Uint8List s, int i, Uint8List output, int p) {
 // Three rings open away from the face. Check directly above the exposed
 // cell as well, so a projecting ledge casts a soft ambient shadow below.
 // Total possible weight is 8 * (11 + 8 + 6) + 26 + 17 + 12 = 255.
-int _face(Uint8List s, int i, int normal, int u, int v) {
+int _face(Uint8List s, int i, int normal, int u, int v, int sky) {
   final outside = i + normal;
-  // On an underside, upward probes would hit the voxel itself.
-  final sky = normal == -_plane ? -_plane : _plane;
   return 11 * _ring(s, outside, u, v) +
       8 * _ring(s, i + 2 * normal, 3 * u, 3 * v) +
       6 * _ring(s, i + 4 * normal, 6 * u, 6 * v) +

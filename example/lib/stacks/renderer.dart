@@ -63,7 +63,7 @@ class StackView {
   final bool crt;
 
   /// Projected vertical distance in model pixels.
-  double lift(StackModel model) =>
+  double lift(StackSource model) =>
       solo ? 0 : model.step * spacing * math.sqrt(1 - pitch * pitch);
 }
 

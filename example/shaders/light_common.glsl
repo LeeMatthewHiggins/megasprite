@@ -28,33 +28,21 @@ vec2 address(vec2 xy, float z) {
   return (96.0*tile + xy) / vec2(768.0,480.0);
 }
 
-vec3 decodeNormal(vec2 rg) {
-  vec2 f = 2.0*rg - 1.0;
-  vec3 n = vec3(f,1.0-abs(f.x)-abs(f.y));
-  float t = max(-n.z,0.0);
-  n.xy -= sign(f)*t;
-  return normalize(n);
+bool outsideShadowVolume(vec3 p) {
+  return min(p.x,p.y)<0.0 || max(p.x,p.y)>=96.0 || p.z>=40.0 || p.z<0.0;
 }
 
-// March in XY with a constant change of height. At steep angles advance in
-// Z instead. A column range rejects empty space but cannot prove a hit.
+// A column range rejects empty space but cannot prove a hit.
 // A second sample inside the range distinguishes stone from an archway.
-float visibility(vec3 start, vec3 lamp) {
-  vec3 delta = lamp-start;
-  float steps = max(max(abs(delta.x),abs(delta.y)),abs(delta.z));
-  vec3 step3 = delta/max(steps,1.0);
-  for (int i=1; i<=96; ++i) {
-    if (float(i) >= steps) break;
-    vec3 p = start + step3*float(i);
-    if (min(p.x,p.y)<0.0 || max(p.x,p.y)>=96.0 || p.z>=40.0 || p.z<0.0) break;
-    vec2 xy = floor(p.xy)+0.5;
-    float z = floor(p.z);
-    vec2 bounds = floor(texture(uHeights, xy/96.0).rg*255.0 + 0.5);
-    if (z >= bounds.x || z < bounds.y) continue;
-    if (texture(uSurface, address(xy,z)).b > 0.0) return 0.0;
-  }
-  return 1.0;
+bool blocksLight(vec3 p) {
+  vec2 xy = floor(p.xy)+0.5;
+  float z = floor(p.z);
+  vec2 bounds = floor(texture(uHeights, xy/96.0).rg*255.0 + 0.5);
+  if (z >= bounds.x || z < bounds.y) return false;
+  return texture(uSurface, address(xy,z)).b > 0.0;
 }
+
+#include "stack_shadows.glsl"
 
 const int layerCount = 40;
 bool occupied(vec2 xy, float z) {

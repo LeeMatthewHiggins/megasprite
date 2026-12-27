@@ -1,11 +1,12 @@
 # MegaSprite examples
 
-Run the gallery from this directory with `flutter pub get` and `flutter run`. Idea gallery, Shadow grid, Orbit, Stack lab and Pack and reload generate their own artwork. The drop target needs a desktop that accepts file drops.
+Run the gallery from this directory with `flutter pub get` and `flutter run`. Ring Miner, Idea gallery, Shadow grid, Orbit, Stack lab and Pack and reload generate their own artwork. The drop target needs a desktop that accepts file drops.
 
 ![The Beacon and Roadster stacks with shaded edges and a translucent contour view](assets/stacks.png)
 
 | Entry point | What to try |
 | --- | --- |
+| [Ring Miner](lib/ring_miner.dart) | [Fly through a planetary ring](#ring-miner) and cut spinning asteroids to collect ice, gold and amethyst. [Measure the cost of lighting and shadows](tool/RING.md) during flight. |
 | [Idea gallery](lib/idea_gallery.dart) | [Explore twelve effects](../doc/idea-gallery.md) including a springy lighthouse and a destructible arch. [Compare moving and baked lights](tool/LIGHT_PROFILE.md) on the same scene. |
 | [Stack materials](../doc/stack-materials.md) | Open `?idea=pbr` or choose **Shadow play → Material**. Tap a surface to edit its finish, compare shading and apply a material across selected layers. |
 | [Traced reflections](tool/REFLECTIONS.md) | Open `?idea=reflections`, pause and toggle **Trace reflections**. Use **Lit → Metallic** to inspect the gold pixels. Choose **Cut → Try a cut** to open a reflected pillar. |
@@ -21,12 +22,54 @@ Run the gallery from this directory with `flutter pub get` and `flutter run`. Id
 Launch any example directly.
 
 ```sh
+flutter run -t lib/ring_miner.dart
 flutter run -t lib/idea_gallery.dart
 flutter run -t lib/shadow_grid.dart
 flutter run -t lib/quick_start.dart
 flutter run -t lib/stack_lab.dart
 flutter run -t lib/atlas_round_trip.dart
 flutter run -t lib/drop_demo.dart
+```
+
+## Ring Miner
+
+![The mining tug firing its laser into an ice-veined asteroid in the rings of the Glass Giant](../doc/ring-miner.png)
+
+Choose **Ring Miner** in the gallery or run `flutter run -d chrome -t lib/ring_miner.dart` from this directory. For your first cut, aim at the turquoise vein just above and to the right of the ship. Hold the beam steady until the rock splits. Each piece can be mined again. The hold counts the mineral voxels removed by the beam.
+
+| Action | Control |
+| --- | --- |
+| Turn the ship | Move the mouse |
+| Thrust | Hold the left mouse button or **W**. Release to coast. |
+| Fire the mining laser | Hold the right mouse button or **F** |
+| Brake with counter-thrust | Hold **Space** |
+| Zoom | Scroll the mouse wheel |
+| Pause or resume | **P**, **Esc** or the pause button. Choose **Restart flight** to restore the belt. |
+
+On touchscreens, drag to aim and hold the thrust or laser pad with another finger.
+
+The [simulation](lib/ring/simulation.dart) advances in 1/120 second steps in a 2D frame moving with the ring. Thrust changes velocity along the nose of the ship. Turning while coasting preserves momentum. The belt has inner and outer boundaries, and collisions can change a rock's drift and spin.
+
+The [tug](lib/ring/ship.dart) and [asteroids](lib/ring/rock.dart) each use 18 horizontal sprite slices. The laser removes columns through the full depth of a rock. A four-neighbour search finds disconnected pieces, each with its own centre of mass and the original mineral deposits. The [renderer](lib/ring/art.dart) shares uncut models and uploads only changed stacks. The [sky shader](shaders/ring_sky.frag) draws the giant and its rings. [Particles](lib/ring/effects.dart) add engine exhaust, gas and mining debris.
+
+### Lighting the cut
+
+Keep firing after the two halves separate. The bright spot at the impact disappears, but the beam still lights the exposed mineral faces. Turn the ship away and tap **W** to wash the same surfaces in blue exhaust light.
+
+![A partial cut and a split asteroid, each shown under ambient light, the laser and the thrusters](../doc/ring-lighting.png)
+
+From left to right, the same geometry receives ambient light alone, the laser and the twin thrusters. The comparison hides the ship, beam sprite and particles to isolate the light on the rock.
+
+The [surface bake](lib/ideas/occlusion.dart) computes normals and ambient occlusion when the shape changes. The [moving lights](lib/ring/lighting.dart) follow the beam segment, its contact point and the two exhaust plumes. The [rock shader](shaders/ring_light.frag) uses the gallery's [shadow rays](shaders/stack_shadows.glsl) to test occupied cells between a visible surface and each light. Each rock casts shadows on itself. To bound the work in a debris cloud, each receiver also checks up to two nearby rocks that could block its light.
+
+The [flight benchmark](tool/RING.md) replays a mining run at increasing densities. It counts visible asteroid centres separately from draw calls and distinguishes missed frames from pending cut textures.
+
+Run the flight, mining, lighting and input tests or regenerate the previews from this directory.
+
+```sh
+flutter test test/ring_*_test.dart test/stack_surface_test.dart
+flutter test --dart-define=RING_PREVIEW=../doc/ring-miner.png test/ring_miner_test.dart
+flutter test --dart-define=RING_LIGHT_PREVIEW=../doc/ring-lighting.png test/ring_lighting_test.dart
 ```
 
 ## Stack lab
