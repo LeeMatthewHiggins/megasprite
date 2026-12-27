@@ -390,26 +390,25 @@ class Scene {
 
   /// The gallery and benchmark use the same reflection view and lamps.
   void configureReflectionDemo() {
-    polishFloor();
+    polishGold();
     lampCount = 2;
     time = 6.7;
-    pitch = .64;
-    yaw = -.23;
+    // The gate post lines up with the existing gold compass ring.
+    pitch = .52;
+    yaw = .33;
   }
 
-  /// Polish the gold finish and apply it to the paving, leaving the
-  /// sandstone pillars untouched. Preserve the current camera and lighting.
-  void polishFloor() {
+  /// Polish the gold inlays and clear any layer override. Picking another
+  /// finish leaves the inlays, camera and lights in place.
+  void polishGold() {
     assert(idea == Idea.shadows, 'The reflection demo needs the temple');
     pbr = true;
     traceReflections = true;
     materialView = MaterialView.lit;
     selectedMaterial = TempleMaterial.gold;
-    materialBand = (first: 2, last: 2);
-    materials[TempleMaterial.gold] = const StackMaterial(
-      roughness: .14,
-      metallic: 1,
-    );
+    materialBand = null;
+    materials[TempleMaterial.gold] =
+        materials[TempleMaterial.gold]!.copyWith(roughness: .14);
   }
 
   /// Select a single channel to inspect the stack without direct lighting.

@@ -8,7 +8,7 @@ Run the gallery from this directory with `flutter pub get` and `flutter run`. Id
 | --- | --- |
 | [Idea gallery](lib/idea_gallery.dart) | [Explore twelve effects](../doc/idea-gallery.md) including a springy lighthouse and a destructible arch. [Compare moving and baked lights](tool/LIGHT_PROFILE.md) on the same scene. |
 | [Stack materials](../doc/stack-materials.md) | Open `?idea=pbr` or choose **Shadow play → Material**. Tap a surface to edit its finish, compare shading and apply a material across selected layers. |
-| [Traced reflections](tool/REFLECTIONS.md) | Open `?idea=reflections`, pause and toggle **Trace reflections**. Choose **Cut → Try a cut** to make a hole in a reflected pillar. |
+| [Traced reflections](tool/REFLECTIONS.md) | Open `?idea=reflections`, pause and toggle **Trace reflections**. Use **Lit → Metallic** to inspect the gold pixels. Choose **Cut → Try a cut** to open a reflected pillar. |
 | [Shadow grid](lib/shadow_grid.dart) | Pan and zoom over 16 destructible islands. Open `?idea=grid` on the web or [compare streaming and full residency](tool/GRID.md) on macOS. |
 | [Fast pan](lib/pan_benchmark.dart) | In the web gallery open `?idea=pan` and toggle **Predict**. Run `bash tool/run_pan_benchmark.sh` on macOS for the [120 Hz comparison](tool/PAN.md). |
 | [Light benchmark](lib/light_benchmark.dart) | [Measure fresh frames at 120 Hz](tool/TILED_LIGHTS.md) using the same shadowed paths with full, incremental and cached updates. In the web gallery open `?idea=tiled` to try the controls. |

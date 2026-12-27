@@ -75,14 +75,14 @@ class MaterialControls extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () {
-                  scene.polishFloor();
+                  scene.polishGold();
                   onChange();
                 },
                 style: TextButton.styleFrom(
                   foregroundColor: accent,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text('Polish floor'),
+                child: const Text('Polish gold'),
               ),
             ],
           ),

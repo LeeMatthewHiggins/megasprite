@@ -40,11 +40,15 @@ Both renderers share [voxel traversal, normals, occlusion, shadow tests and loca
 
 ## Reflections on the paving
 
-Open `?idea=reflections` or choose **Material → Polish floor**. This applies polished gold to the third layer while retaining the colours of the mosaic. Pause the lamps, toggle **Trace reflections**, then choose **Cut → Try a cut**. The left gate post and its reflection open together. **Undo** restores both. Drag to orbit and watch which side of each pillar appears in the floor.
+Open `?idea=reflections`. Pause the lamps and toggle **Trace reflections** while looking at the gold rings and spokes of the compass. Choose **Cut → Try a cut**. The left gate post and its reflection open together. **Undo** restores both.
+
+Choose **Lit → Metallic** to see the mask. White pixels are fully metallic. The stone, jade and crystal on the same floor remain black. Return to **Lit** and reduce Gold's **Metallic** slider to zero to remove the traced reflection. To see the pillar across a larger area, select Jade and raise its **Metallic** slider. Each material keeps its own roughness. **Polish gold** clears any explicit layer override, sets Gold's roughness to 14% and enables tracing. It preserves all metallic and emission values.
 
 ![Analytic paving, traced reflections, then the same traced view with a hole in the left gate post](reflections.png)
 
-The [traced shader](../example/shaders/reflection_ray.glsl) starts at the precise point where the camera ray meets the first voxel. A single reflected ray looks for the nearest surviving solid cell, including geometry outside the camera view. The hit uses its own colour, material, emission, shadowed lamps, local light map and occlusion. The shader combines both surfaces in linear light before tone mapping. A miss uses the analytic environment. As roughness increases from 14% to 58% the reflection fades into that environment. Rougher surfaces skip the second ray entirely. This approximates a blurred reflection with one sample and limits the cost to one bounce.
+The [traced shader](../example/shaders/reflection_ray.glsl) reads metallic and roughness at the visible voxel. Nonmetals and surfaces at or above 58% roughness skip the second ray and keep the analytic environment highlights. For smooth metals, a single ray starts where the camera ray meets the first voxel and finds the nearest surviving solid cell, including geometry outside the camera view. The blend weight is `metallic * (1 - smoothstep(0, 0.58, roughness))`. Even at the minimum 14% roughness a little environment light represents directions outside the single sample.
+
+The hit uses its own colour, material, emission, shadowed lamps, local light map and occlusion. The ray already established visibility between the two surfaces, so the receiving pixel's ambient occlusion only darkens its diffuse fill and the analytic environment. A miss uses that environment alone. The shader combines both surfaces in linear light before tone mapping.
 
 The [distance bake](../example/lib/ideas/reflection_field.dart) computes a signed distance field for each of the 40 horizontal slices. Two vertical sweeps combine the nearest horizontal distance with the separation between layers. The result rounds down to a safe distance in 3D after allowing for voxel corners. Empty texels store this step in the red channel of the existing surface atlas, where solids store a normal. There is no extra texture. Near geometry the ray crosses one grid boundary at a time.
 

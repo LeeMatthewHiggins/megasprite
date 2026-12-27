@@ -25,7 +25,7 @@ Select a thumbnail or use the arrows. Each scene keeps its controls and edits wh
 
 Open **Shadow play → Material** or use **`?idea=pbr`** for the [stack material inspector](stack-materials.md). Tap a surface to edit roughness, metallic and emission. Apply a finish to a range of layers, or inspect the individual maps.
 
-Open **`?idea=reflections`** for [traced reflections on the paving](stack-materials.md#reflections-on-the-paving). Pause and toggle **Trace reflections** for a matched comparison. Under **Cut**, use **Try a cut** to remove a gate post, then **Undo** to see its reflection return.
+Open **`?idea=reflections`** for [traced reflections on the compass](stack-materials.md#reflections-on-the-paving). Pause and toggle **Trace reflections** to compare the gold inlays. **Lit → Metallic** shows the per-pixel mask. Under **Cut**, use **Try a cut** to remove a gate post, then **Undo** to see its reflection return.
 
 On the web, append `?idea=jelly` for the spring experiment, `?idea=lights` for four live lamps and 1,024 baked lights, `?idea=tiled` for 1,024 moving local lights or **`?idea=cuts`** to carve and repair the pillars under 6,144 moving lights. The lighting presets open the performance overlay. The standalone app also accepts the [scene enum names](../example/lib/ideas/scene.dart).
 

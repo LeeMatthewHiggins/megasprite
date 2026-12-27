@@ -120,7 +120,8 @@ vec3 radianceAt(vec3 point, vec2 uv, vec3 n, vec3 base, float ao, vec3 m,
   vec3 sky = vec3(0.16,0.24,0.42)*(0.68+0.32*n.z);
   // Approximate microsurface masking separately from the directional blur.
   vec3 reflection = incoming*f/(1.0+rough*rough);
-  vec3 ambient = (indirect*sky + reflection)*ao;
+  // Incoming radiance already includes visibility along the specular ray.
+  vec3 ambient = indirect*sky*ao + reflection;
   return direct + indirect*localIrradiance(uv) + ambient + albedo*m.z*4.0;
 }
 
@@ -148,9 +149,9 @@ void main() {
   if (uMaterialView < 0.5) {
     vec3 v = normalize(vec3(uTurn.yx*uLift,uPitch));
     float rough = max(0.14,m.x);
-    vec3 incoming = environment(point,reflect(-v,n),rough);
+    vec3 incoming = environment(point,reflect(-v,n),rough)*ao;
 #ifdef TRACE_REFLECTIONS
-    incoming = traceLight(FlutterFragCoord().xy,point,n,v,rough,incoming);
+    incoming = traceLight(FlutterFragCoord().xy,point,n,v,rough,m.y,incoming);
 #endif
     rgb = displayRGB(radianceAt(point,uv,n,base,ao,m,v,incoming));
   } else if (uMaterialView < 1.5) {

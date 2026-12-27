@@ -22,6 +22,73 @@ Future<Uint8List> _draw(LightVolume volume, Scene scene) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('the reflection preset changes only metal, including on mixed paving',
+      () async {
+    final volume = await LightVolume.load([], materials: true);
+    addTearDown(volume.dispose);
+    final scene = Scene(Idea.shadows)..configureReflectionDemo();
+    final view = Projection(_size, scene);
+    final traced = await _draw(volume, scene);
+    final analytic = await _draw(volume, scene..traceReflections = false);
+    final mask =
+        await _draw(volume, scene..materialView = MaterialView.metallic);
+
+    // Check every changed pixel against the shader's visible material map.
+    // The picker separately verifies that the same floor layer contains
+    // both visible reflections and ordinary paving left untouched.
+    var reflectedFloor = 0;
+    var nonmetalFloor = 0;
+    for (var p = 0; p < traced.length; p += 4) {
+      final changed = traced[p] != analytic[p] ||
+          traced[p + 1] != analytic[p + 1] ||
+          traced[p + 2] != analytic[p + 2];
+      final metal = mask[p] != 0;
+      if (traced[p + 3] != analytic[p + 3] || (changed && !metal)) {
+        fail('Tracing changed coverage or a nonmetal at pixel ${p ~/ 4}');
+      }
+      if (mask[p + 3] == 0 || (metal && !changed)) continue;
+      final pixel = p ~/ 4;
+      final center = Offset(pixel % _side + .5, pixel ~/ _side + .5);
+      if (volume.pick(view, center, 0)?.z != 2) continue;
+      if (changed) {
+        reflectedFloor++;
+      } else {
+        nonmetalFloor++;
+      }
+    }
+    expect(reflectedFloor, greaterThan(50));
+    expect(nonmetalFloor, greaterThan(100));
+
+    // Gold is the only metallic finish. Keep its low roughness to catch
+    // accidental tracing of smooth dielectrics when metallic is zero.
+    const gold = TempleMaterial.gold;
+    scene.materials[gold] = scene.materials[gold]!.copyWith(metallic: 0);
+    scene.materialView = MaterialView.lit;
+    final dielectric = await _draw(volume, scene);
+    expect(
+      await _draw(volume, scene..traceReflections = true),
+      orderedEquals(dielectric),
+    );
+
+    // Move metalness to a different material without touching the model.
+    // A nonbinary value must work too, including on the mosaic itself.
+    const jade = TempleMaterial.jade;
+    scene.materials[jade] = scene.materials[jade]!.copyWith(metallic: .5);
+    final inlay = await _draw(volume, scene);
+    final plain = await _draw(volume, scene..traceReflections = false);
+    final half =
+        await _draw(volume, scene..materialView = MaterialView.metallic);
+    var matched = 0;
+    for (var p = 0; p < inlay.length; p += 4) {
+      if (inlay[p + 1] == plain[p + 1]) continue;
+      final pixel = p ~/ 4;
+      final center = Offset(pixel % _side + .5, pixel ~/ _side + .5);
+      expect(half[p], inInclusiveRange(127, 128));
+      if (volume.pick(view, center, 0)?.z == 2) matched++;
+    }
+    expect(matched, greaterThan(50));
+  });
+
   test('only the second ray sees a pillar removed above an intact floor',
       () async {
     final volume = await LightVolume.load([], materials: true, spatial: true);
@@ -39,6 +106,10 @@ void main() {
     final y = post.dy.floor();
     final cell = volume.pick(view, Offset(x + .5, y + .5), 0);
     expect(cell?.z, 2);
+    expect(
+      volume.pickMaterial(view, Offset(x + .5, y + .5)),
+      TempleMaterial.gold,
+    );
     final pixel = 4 * (y * _side + x);
     List<int> rgb(Uint8List image) => image.sublist(pixel, pixel + 3);
     final original = await _draw(volume, scene);

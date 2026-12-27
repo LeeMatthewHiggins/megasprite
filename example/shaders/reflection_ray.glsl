@@ -31,8 +31,13 @@ vec3 contactPoint(vec2 pixel, vec3 cell, vec3 v) {
 
 // Evaluate the secondary surface once, including live shadows, the local
 // light map and emission. Its own indirect reflection uses the environment.
-vec3 traceLight(vec2 pixel, vec3 point, vec3 n, vec3 v, float rough, vec3 sky) {
-  float weight = 1.0-smoothstep(0.14,0.58,rough);
+vec3 traceLight(vec2 pixel, vec3 point, vec3 n, vec3 v, float rough,
+                float metallic, vec3 sky) {
+  // Spend a ray only on smooth metal. Dielectrics keep their environment
+  // highlights. The mask belongs to the visible voxel, not its slice.
+  // Even the sharpest supported lobe (roughness 0.14) gathers some light
+  // outside the centre ray. Use the environment for that wider contribution.
+  float weight = metallic*(1.0-smoothstep(0.0,0.58,rough));
   if (weight <= 0.0 || dot(n,v) <= 0.0) return sky;
   // Octahedral RG8 encodes a level tile as (128,128).
   vec3 normal = n.z > 0.9999 ? vec3(0.0,0.0,1.0) : n;
@@ -47,6 +52,8 @@ vec3 traceLight(vec2 pixel, vec3 point, vec3 n, vec3 v, float rough, vec3 sky) {
   vec3 base = texture(uColour,uv).rgb;
   float ao = mix(1.0,max(0.13,surface.b*surface.b),uAO);
   vec3 env = environment(hit,reflect(ray,secondary),max(0.14,m.x));
-  vec3 light = radianceAt(hit,uv,secondary,base,ao,m,-ray,env);
+  // The clear segment to the hit already resolves visibility. Don't multiply
+  // the returned light by the receiving tile's ambient occlusion again.
+  vec3 light = radianceAt(hit,uv,secondary,base,ao,m,-ray,env*ao);
   return mix(sky,light,weight);
 }

@@ -76,7 +76,7 @@ class IdeaGallery extends StatefulWidget {
   /// Open the material inspector with warm and cool orbiting lamps.
   final bool showMaterials;
 
-  /// Compare traced and environment reflections on a polished temple floor.
+  /// Compare traced and environment reflections on the floor's gold inlays.
   final bool showReflections;
 
   @override
@@ -966,7 +966,7 @@ class _GalleryState extends State<IdeaGallery>
     if (!_isTemple) return _idea.caption;
     if (_tool == _Tool.material) {
       if (widget.showReflections && _scene.pbr && !_scene.inspectingMaterial) {
-        return 'Toggle Trace reflections to compare the floor. '
+        return 'Toggle Trace reflections to compare the gold inlays. '
             'Choose Cut to open a pillar.';
       }
       return 'Tap a surface to edit its finish across all 40 layers. '
@@ -1361,8 +1361,10 @@ class _GalleryState extends State<IdeaGallery>
                       'neighbours. Use the Lit menu to inspect each map. '
                       'Only the live lamps produce moving highlights. '
                       'Local maps store diffuse light.\n\n'
-                      'Choose Polish floor to apply polished Gold to layer '
-                      '3. Turn off Trace reflections to compare '
+                      'Polish gold clears the layer override and lowers '
+                      'gold roughness. Choose Metallic in the Lit menu to '
+                      'see the metal areas in white. Return to Lit and '
+                      'turn off Trace reflections to compare '
                       'the same view with environment lighting alone. '
                       'Choose Cut, then Try a cut to open the left pillar. '
                       'Watch the tiles in front as you press Undo. '
