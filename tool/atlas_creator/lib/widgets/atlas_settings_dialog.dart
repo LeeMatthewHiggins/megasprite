@@ -1,6 +1,8 @@
+import 'package:atlas_creator/widgets/editor_dialog.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class AtlasSettingsDialog extends StatefulWidget {
   const AtlasSettingsDialog({
@@ -33,210 +35,133 @@ class _AtlasSettingsDialogState extends State<AtlasSettingsDialog> {
     AtlasSizePreset.size4k,
   ];
 
-  late AtlasSizePreset _sizePreset;
-  late int _padding;
-  late bool _allowRotation;
-  late int _trimTolerance;
-  late PackingAlgorithm _packingAlgorithm;
-  late double _scalePercent;
+  late AtlasSizePreset _sizePreset = widget.sizePreset;
+  late bool _allowRotation = widget.allowRotation;
+  late PackingAlgorithm _packingAlgorithm = widget.packingAlgorithm;
+  late double _scalePercent = widget.scalePercent;
+  late final _padding = EditorNumber(
+    widget.padding,
+    min: AtlasBuilderConfig.minPadding,
+    max: AtlasBuilderConfig.maxPadding,
+  );
+  late final _trim = EditorNumber(
+    widget.trimTolerance,
+    min: AtlasBuilderConfig.minTrimTolerance,
+    max: AtlasBuilderConfig.maxTrimTolerance,
+  );
 
   @override
-  void initState() {
-    super.initState();
-    _sizePreset = widget.sizePreset;
-    _padding = widget.padding;
-    _allowRotation = widget.allowRotation;
-    _trimTolerance = widget.trimTolerance;
-    _packingAlgorithm = widget.packingAlgorithm;
-    _scalePercent = widget.scalePercent;
+  void dispose() {
+    _padding.dispose();
+    _trim.dispose();
+    super.dispose();
   }
 
   static String _formatPercent(double value) {
     return value == value.truncateToDouble() ? '${value.toInt()}%' : '$value%';
   }
 
+  void _apply() {
+    Navigator.of(context).pop(
+      AtlasSettings(
+        sizePreset: _sizePreset,
+        padding: _padding.number!,
+        allowRotation: _allowRotation,
+        trimTolerance: _trim.number!,
+        packingAlgorithm: _packingAlgorithm,
+        scalePercent: _scalePercent,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    const availablePresets =
-        kIsWeb ? _webSupportedPresets : AtlasSizePreset.values;
-
-    return AlertDialog(
-      title: const Text('Atlas Settings'),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildDropdownRow(
-              label: 'Size',
-              child: DropdownButton<AtlasSizePreset>(
-                value: _sizePreset,
-                isExpanded: true,
-                underline: const SizedBox.shrink(),
-                items: availablePresets.map((preset) {
-                  return DropdownMenuItem(
-                    value: preset,
-                    child: Text(preset.label),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => _sizePreset = value);
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildStepperRow(
-              label: 'Padding',
-              value: _padding,
-              suffix: 'px',
-              min: 0,
-              max: 16,
-              onChanged: (value) => setState(() => _padding = value),
-            ),
-            const SizedBox(height: 16),
-            _buildSwitchRow(
-              label: 'Allow Rotation',
-              value: _allowRotation,
-              onChanged: (value) => setState(() => _allowRotation = value),
-            ),
-            const SizedBox(height: 16),
-            _buildStepperRow(
-              label: 'Trim Tolerance',
-              value: _trimTolerance,
-              min: AtlasBuilderConfig.minTrimTolerance,
-              max: AtlasBuilderConfig.maxTrimTolerance,
-              onChanged: (value) => setState(() => _trimTolerance = value),
-            ),
-            const SizedBox(height: 16),
-            _buildDropdownRow(
-              label: 'Packing Algorithm',
-              child: DropdownButton<PackingAlgorithm>(
-                value: _packingAlgorithm,
-                isExpanded: true,
-                underline: const SizedBox.shrink(),
-                items: PackingAlgorithm.values.map((alg) {
-                  return DropdownMenuItem(
-                    value: alg,
-                    child: Text(alg.label),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => _packingAlgorithm = value);
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildDropdownRow(
-              label: 'Scale',
-              child: DropdownButton<double>(
-                value: _scalePercent,
-                isExpanded: true,
-                underline: const SizedBox.shrink(),
-                items: _scaleOptions.map((scale) {
-                  return DropdownMenuItem(
-                    value: scale,
-                    child: Text(_formatPercent(scale)),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => _scalePercent = value);
-                },
-              ),
-            ),
-          ],
-        ),
+    const availablePresets = kIsWeb
+        ? _webSupportedPresets
+        : AtlasSizePreset.values;
+    return EditorDialog(
+      title: 'Atlas settings',
+      icon: LucideIcons.slidersHorizontal,
+      action: ShadButton(
+        enabled: _padding.number != null && _trim.number != null,
+        onPressed: _apply,
+        child: const Text('Apply'),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(
-            AtlasSettings(
-              sizePreset: _sizePreset,
-              padding: _padding,
-              allowRotation: _allowRotation,
-              trimTolerance: _trimTolerance,
-              packingAlgorithm: _packingAlgorithm,
-              scalePercent: _scalePercent,
-            ),
-          ),
-          child: const Text('Apply'),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDropdownRow({
-    required String label,
-    required Widget child,
-  }) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 140,
-          child: Text(label),
-        ),
-        Expanded(child: child),
-      ],
-    );
-  }
-
-  Widget _buildStepperRow({
-    required String label,
-    required int value,
-    required int min,
-    required int max,
-    required ValueChanged<int> onChanged,
-    String? suffix,
-  }) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 140,
-          child: Text(label),
-        ),
-        Expanded(
-          child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
             children: [
-              IconButton(
-                icon: const Icon(Icons.remove, size: 18),
-                onPressed: value > min ? () => onChanged(value - 1) : null,
-              ),
               Expanded(
-                child: Text(
-                  suffix != null ? '$value $suffix' : '$value',
-                  textAlign: TextAlign.center,
+                flex: 3,
+                child: EditorSelect<AtlasSizePreset>(
+                  label: 'Page size',
+                  value: _sizePreset,
+                  options: availablePresets,
+                  display: (preset) =>
+                      '${preset.dimension} × ${preset.dimension}',
+                  onChanged: (value) => setState(() => _sizePreset = value),
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.add, size: 18),
-                onPressed: value < max ? () => onChanged(value + 1) : null,
+              Expanded(
+                flex: 2,
+                child: EditorSelect<double>(
+                  label: 'Scale',
+                  value: _scalePercent,
+                  options: _scaleOptions,
+                  display: _formatPercent,
+                  onChanged: (value) => setState(() => _scalePercent = value),
+                ),
               ),
             ],
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSwitchRow({
-    required String label,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 140,
-          child: Text(label),
-        ),
-        Switch(
-          value: value,
-          onChanged: onChanged,
-        ),
-      ],
+          EditorSelect<PackingAlgorithm>(
+            label: 'Packing algorithm',
+            value: _packingAlgorithm,
+            options: PackingAlgorithm.values,
+            display: (algorithm) => algorithm.label,
+            onChanged: (value) => setState(() => _packingAlgorithm = value),
+          ),
+          const ShadSeparator.horizontal(margin: EdgeInsets.zero),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              Expanded(
+                child: EditorNumberField(
+                  label: 'Padding (px)',
+                  controller: _padding,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+              Expanded(
+                child: EditorNumberField(
+                  label: 'Trim tolerance',
+                  controller: _trim,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            _trim.number == 0
+                ? 'Only fully transparent edges are trimmed.'
+                : 'A higher tolerance trims more of the translucent edges.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: ShadTheme.of(context).colorScheme.mutedForeground,
+            ),
+          ),
+          ShadSwitch(
+            value: _allowRotation,
+            onChanged: (value) => setState(() => _allowRotation = value),
+            label: const Text('Allow rotation'),
+            sublabel: const Text('Turn sprites by 90° to save space.'),
+          ),
+        ],
+      ),
     );
   }
 }

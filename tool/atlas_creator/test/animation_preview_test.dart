@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 Future<ui.Image> _solidImage(
   WidgetTester tester,
@@ -109,60 +110,62 @@ Future<AtlasResult> _twoFrameResult(
 void main() {
   group('FittedAnimationCanvas', () {
     testWidgets(
-        'fits differently trimmed frames to the same rendered footprint',
-        (tester) async {
-      final result = await _twoFrameResult(tester);
-      final locations = result.toSpriteLocationMap();
-      final spriteA = locations['walk_0']!.sprite;
-      final spriteB = locations['walk_1']!.sprite;
+      'fits differently trimmed frames to the same rendered footprint',
+      (tester) async {
+        final result = await _twoFrameResult(tester);
+        final locations = result.toSpriteLocationMap();
+        final spriteA = locations['walk_0']!.sprite;
+        final spriteB = locations['walk_1']!.sprite;
 
-      Future<Size> pumpAndMeasure(Sprite sprite) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SizedBox(
-                width: 100,
-                height: 100,
-                child: FittedAnimationCanvas(
-                  sprite: sprite,
-                  pageIndex: 0,
-                  result: result,
+        Future<Size> pumpAndMeasure(Sprite sprite) async {
+          await tester.pumpWidget(
+            ShadApp(
+              home: Scaffold(
+                body: SizedBox(
+                  width: 100,
+                  height: 100,
+                  child: FittedAnimationCanvas(
+                    sprite: sprite,
+                    pageIndex: 0,
+                    result: result,
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pump();
-        return tester.getSize(
-          find.descendant(
-            of: find.byType(FittedAnimationCanvas),
-            matching: find.byType(CustomPaint),
-          ),
-        );
-      }
+          );
+          await tester.pump();
+          return tester.getSize(
+            find.descendant(
+              of: find.byType(FittedAnimationCanvas),
+              matching: find.byType(CustomPaint),
+            ),
+          );
+        }
 
-      final page = result.pages.single.image;
-      final handles = page.debugGetOpenHandleStackTraces()!.length;
-      final sizeA = await pumpAndMeasure(spriteA);
-      final sizeB = await pumpAndMeasure(spriteB);
+        final page = result.pages.single.image;
+        final handles = page.debugGetOpenHandleStackTraces()!.length;
+        final sizeA = await pumpAndMeasure(spriteA);
+        final sizeB = await pumpAndMeasure(spriteB);
 
-      expect(sizeA, sizeB);
-      expect(sizeA.width, closeTo(100, 0.5));
-      expect(sizeA.height, closeTo(100, 0.5));
+        expect(sizeA, sizeB);
+        expect(sizeA.width, closeTo(100, 0.5));
+        expect(sizeA.height, closeTo(100, 0.5));
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      expect(page.debugGetOpenHandleStackTraces(), hasLength(handles));
-    });
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(page.debugGetOpenHandleStackTraces(), hasLength(handles));
+      },
+    );
 
-    testWidgets('does not draw a trimmed sprite past its declared bounds',
-        (tester) async {
+    testWidgets('does not draw a trimmed sprite past its declared bounds', (
+      tester,
+    ) async {
       // A leaked trim offset moves the frame 75 px into the red margin.
       final result = await _twoFrameResult(tester);
       final sprite = result.toSpriteLocationMap()['walk_0']!.sprite;
       final boundaryKey = GlobalKey();
 
       await tester.pumpWidget(
-        MaterialApp(
+        ShadApp(
           home: Scaffold(
             body: Center(
               child: RepaintBoundary(
@@ -193,14 +196,13 @@ void main() {
       await tester.pump();
 
       final image = await tester.runAsync<ui.Image>(() {
-        final boundary = boundaryKey.currentContext!.findRenderObject()!
-            as RenderRepaintBoundary;
+        final boundary =
+            boundaryKey.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
         return boundary.toImage();
       });
       addTearDown(image!.dispose);
-      final byteData = await tester.runAsync<ByteData?>(
-        image.toByteData,
-      );
+      final byteData = await tester.runAsync<ByteData?>(image.toByteData);
 
       // The sprite box is centered in the 200x200 boundary, spanning
       // (50,50)-(150,150). (170,170) sits outside that box but is deep
@@ -213,8 +215,9 @@ void main() {
   });
 
   group('AnimationPreview', () {
-    testWidgets('uses the correct page after skipping an absent frame',
-        (tester) async {
+    testWidgets('uses the correct page after skipping an absent frame', (
+      tester,
+    ) async {
       final result = await _twoFrameResult(tester, splitPages: true);
       final animation = AnimationEntry(
         name: 'walk',
@@ -224,7 +227,7 @@ void main() {
         ],
       );
       await tester.pumpWidget(
-        MaterialApp(
+        ShadApp(
           home: Scaffold(
             body: AnimationPreview(
               animation: animation,
@@ -236,13 +239,15 @@ void main() {
         ),
       );
 
-      final layer =
-          tester.widget<MegaSpriteLayer>(find.byType(MegaSpriteLayer));
+      final layer = tester.widget<MegaSpriteLayer>(
+        find.byType(MegaSpriteLayer),
+      );
       expect(layer.atlas.image.isCloneOf(result.pages[1].image), isTrue);
     });
 
-    testWidgets('fits the sprite within a small preview without overflowing',
-        (tester) async {
+    testWidgets('fits the sprite within a small preview without overflowing', (
+      tester,
+    ) async {
       final result = await _twoFrameResult(tester);
       final animation = AnimationEntry(
         name: 'walk',
@@ -253,7 +258,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
+        ShadApp(
           home: Scaffold(
             body: SizedBox(
               width: 360,
@@ -285,8 +290,9 @@ void main() {
       expect(paintedSize.height, greaterThan(0));
     });
 
-    testWidgets('opens an expanded dialog for the same animation and closes',
-        (tester) async {
+    testWidgets('opens an expanded dialog for the same animation and closes', (
+      tester,
+    ) async {
       final result = await _twoFrameResult(tester);
       final animation = AnimationEntry(
         name: 'walk',
@@ -294,7 +300,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
+        ShadApp(
           home: Scaffold(
             body: SizedBox(
               width: 300,
@@ -318,7 +324,7 @@ void main() {
       expect(find.text('walk'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byTooltip('Close preview'));
       await tester.pumpAndSettle();
 
       expect(find.byType(ExpandedAnimationPreviewDialog), findsNothing);
@@ -326,8 +332,9 @@ void main() {
   });
 
   group('ExpandedAnimationPreviewDialog', () {
-    testWidgets('play, pause, and replay controls do not throw',
-        (tester) async {
+    testWidgets('play, pause, and replay controls do not throw', (
+      tester,
+    ) async {
       final result = await _twoFrameResult(tester);
       final animation = AnimationEntry(
         name: 'walk',
@@ -338,7 +345,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
+        ShadApp(
           home: ExpandedAnimationPreviewDialog(
             animation: animation,
             result: result,
@@ -349,25 +356,26 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.tap(find.byTooltip('Play'));
       await tester.pump();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byIcon(Icons.pause));
+      await tester.tap(find.byTooltip('Pause'));
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.replay));
+      await tester.tap(find.byTooltip('Restart'));
       await tester.pump();
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('shows "No valid frames" for an empty animation',
-        (tester) async {
+    testWidgets('shows "No valid frames" for an empty animation', (
+      tester,
+    ) async {
       final result = await _twoFrameResult(tester);
       final animation = AnimationEntry(name: 'empty');
 
       await tester.pumpWidget(
-        MaterialApp(
+        ShadApp(
           home: ExpandedAnimationPreviewDialog(
             animation: animation,
             result: result,

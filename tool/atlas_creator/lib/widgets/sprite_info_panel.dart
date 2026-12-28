@@ -1,12 +1,14 @@
 import 'dart:ui' as ui;
 
 import 'package:atlas_creator/controllers/atlas_selection_controller.dart';
-import 'package:atlas_creator/screens/atlas_creator_screen.dart';
+import 'package:atlas_creator/models/sprite_entry.dart';
+import 'package:atlas_creator/widgets/editor_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
-class SpriteInfoPanel extends StatefulWidget {
+class SpriteInfoPanel extends StatelessWidget {
   const SpriteInfoPanel({
     required this.sprites,
     required this.selectionController,
@@ -22,102 +24,18 @@ class SpriteInfoPanel extends StatefulWidget {
   final AtlasSizePreset atlasSizePreset;
   final VoidCallback onClose;
 
-  @override
-  State<SpriteInfoPanel> createState() => _SpriteInfoPanelState();
-}
-
-class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
-  ui.Image? _previewImage;
-  int? _imageWidth;
-  int? _imageHeight;
-  bool _isLoading = false;
-  int _loadId = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.selectionController.addListener(_onSelectionChanged);
-    _loadSelectedImage();
-  }
-
-  @override
-  void didUpdateWidget(SpriteInfoPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectionController != widget.selectionController) {
-      oldWidget.selectionController.removeListener(_onSelectionChanged);
-      widget.selectionController.addListener(_onSelectionChanged);
-    }
-    if (oldWidget.sprites != widget.sprites) {
-      _loadSelectedImage();
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.selectionController.removeListener(_onSelectionChanged);
-    _previewImage?.dispose();
-    super.dispose();
-  }
-
-  void _onSelectionChanged() {
-    _loadSelectedImage();
-  }
-
-  Future<void> _loadSelectedImage() async {
-    final loadId = ++_loadId;
-    final selectedId = widget.selectionController.selectedSpriteId;
-    final entry =
-        widget.sprites.where((s) => s.identifier == selectedId).firstOrNull;
-    setState(() {
-      _previewImage?.dispose();
-      _previewImage = null;
-      _imageWidth = null;
-      _imageHeight = null;
-      _isLoading = entry != null;
-    });
-    if (entry == null) return;
-
-    try {
-      final image = await _decodeImage(entry.bytes);
-      if (!mounted || loadId != _loadId) {
-        image.dispose();
-        return;
-      }
-      setState(() {
-        _previewImage = image;
-        _imageWidth = image.width;
-        _imageHeight = image.height;
-        _isLoading = false;
-      });
-    } on Exception {
-      if (!mounted || loadId != _loadId) return;
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<ui.Image> _decodeImage(Uint8List bytes) async {
-    final codec = await ui.instantiateImageCodec(bytes);
-    try {
-      final frame = await codec.getNextFrame();
-      return frame.image;
-    } finally {
-      codec.dispose();
-    }
-  }
-
-  PackedSprite? _findPackedSprite(String identifier) {
-    final result = widget.result;
-    if (result == null) return null;
-
-    for (final page in result.pages) {
+  _Placement? _findPlacement(String identifier) {
+    final atlas = result;
+    if (atlas == null) return null;
+    for (final page in atlas.pages) {
       for (final packed in page.packedSprites) {
         if (packed.identifier == identifier) {
-          return packed;
+          return (page: page, sprite: packed);
         }
       }
       for (final alias in page.aliases) {
         if (alias.identifier == identifier) {
-          return alias.packedSprite;
+          return (page: page, sprite: alias.packedSprite);
         }
       }
     }
@@ -126,313 +44,364 @@ class _SpriteInfoPanelState extends State<SpriteInfoPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedId = widget.selectionController.selectedSpriteId;
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    if (selectedId == null) {
-      return const SizedBox.shrink();
-    }
-
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    final width = _imageWidth;
-    final height = _imageHeight;
-
-    if (width == null || height == null) {
-      return const Center(child: Text('Failed to load image'));
-    }
-
-    final ramBytes = width * height * 4;
-    final ramKb = ramBytes / 1024;
-    final ramMb = ramKb / 1024;
-
-    final atlasArea =
-        widget.atlasSizePreset.dimension * widget.atlasSizePreset.dimension;
-    final spriteArea = width * height;
-    final atlasPercent = (spriteArea / atlasArea) * 100;
-
-    final packedSprite = _findPackedSprite(selectedId);
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Sprite Info',
-                  style: textTheme.titleSmall,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: widget.onClose,
-                tooltip: 'Close',
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return ListenableBuilder(
+      listenable: selectionController,
+      builder: (context, _) {
+        final id = selectionController.selectedSpriteId;
+        if (id == null) return const SizedBox.shrink();
+        final entry = sprites
+            .where((sprite) => sprite.identifier == id)
+            .firstOrNull;
+        return CustomScrollView(
+          key: ValueKey(id),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+                child: Row(
                   children: [
                     Expanded(
                       child: Text(
-                        selectedId,
-                        style: textTheme.titleMedium,
-                        overflow: TextOverflow.ellipsis,
+                        'Sprite details',
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.copy, size: 18),
-                      onPressed: () => _copyIdentifier(selectedId),
-                      tooltip: 'Copy identifier',
-                      visualDensity: VisualDensity.compact,
+                    EditorIconButton(
+                      tooltip: 'Close',
+                      icon: LucideIcons.x,
+                      onPressed: onClose,
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                if (_previewImage != null)
-                  Container(
-                    constraints: const BoxConstraints(maxHeight: 200),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: colorScheme.outlineVariant),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(7),
-                      child: _CheckerboardBackground(
-                        child: Center(
-                          child: RawImage(
-                            image: _previewImage,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                _InfoSection(
-                  title: 'Dimensions',
-                  children: [
-                    _InfoRow(label: 'Width', value: '$width px'),
-                    _InfoRow(label: 'Height', value: '$height px'),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _InfoSection(
-                  title: 'Memory',
-                  children: [
-                    _InfoRow(
-                      label: 'RAM Size',
-                      value: ramMb >= 1
-                          ? '${ramMb.toStringAsFixed(2)} MB'
-                          : '${ramKb.toStringAsFixed(1)} KB',
-                    ),
-                    _InfoRow(label: 'Bytes', value: _formatBytes(ramBytes)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _InfoSection(
-                  title: 'Atlas Usage',
-                  children: [
-                    _InfoRow(
-                      label: 'Page Size',
-                      value:
-                          '${widget.atlasSizePreset.dimension}x${widget.atlasSizePreset.dimension}',
-                    ),
-                    _InfoRow(
-                      label: 'Coverage',
-                      value: '${atlasPercent.toStringAsFixed(2)}%',
-                    ),
-                  ],
-                ),
-                if (packedSprite != null) ...[
-                  const SizedBox(height: 12),
-                  _InfoSection(
-                    title: 'Packed Info',
-                    children: [
-                      _InfoRow(
-                        label: 'Position',
-                        value: '(${packedSprite.x}, ${packedSprite.y})',
-                      ),
-                      _InfoRow(
-                        label: 'Packed Size',
-                        value:
-                            '${packedSprite.packedWidth}x${packedSprite.packedHeight}',
-                      ),
-                      _InfoRow(
-                        label: 'Rotated',
-                        value: packedSprite.rotated ? 'Yes' : 'No',
-                      ),
-                      if (packedSprite.frame.trimRect.isTrimmed) ...[
-                        const _InfoRow(
-                          label: 'Trimmed',
-                          value: 'Yes',
-                        ),
-                        _InfoRow(
-                          label: 'Trimmed Size',
-                          value:
-                              '${packedSprite.frame.trimRect.width}x${packedSprite.frame.trimRect.height}',
-                        ),
-                        _InfoRow(
-                          label: 'Trim Offset',
-                          value:
-                              '(${packedSprite.frame.trimRect.offsetX}, ${packedSprite.frame.trimRect.offsetY})',
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  String _formatBytes(int bytes) {
-    return bytes.toString().replaceAllMapped(
-          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-          (match) => '${match[1]},',
+            const SliverToBoxAdapter(child: Divider(height: 1)),
+            SliverPadding(
+              padding: const EdgeInsets.all(16),
+              sliver: SliverToBoxAdapter(
+                child: entry == null
+                    ? const Text('Sprite unavailable')
+                    : _Details(
+                        key: ObjectKey(entry),
+                        entry: entry,
+                        placement: _findPlacement(id),
+                        pageSize: atlasSizePreset.dimension,
+                      ),
+              ),
+            ),
+          ],
         );
-  }
-
-  void _copyIdentifier(String identifier) {
-    Clipboard.setData(ClipboardData(text: identifier));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Identifier copied to clipboard'),
-        duration: Duration(seconds: 2),
-      ),
+      },
     );
   }
 }
 
-class _InfoSection extends StatelessWidget {
-  const _InfoSection({
-    required this.title,
-    required this.children,
+typedef _Placement = ({AtlasPage page, PackedSprite sprite});
+
+class _Details extends StatefulWidget {
+  const _Details({
+    required this.entry,
+    required this.pageSize,
+    required this.placement,
+    super.key,
   });
 
-  final String title;
-  final List<Widget> children;
+  final SpriteEntry entry;
+  final int pageSize;
+  final _Placement? placement;
+
+  @override
+  State<_Details> createState() => _DetailsState();
+}
+
+class _DetailsState extends State<_Details> {
+  ui.Image? _image;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadThumbnail();
+  }
+
+  Future<void> _loadThumbnail() async {
+    ui.Codec? codec;
+    try {
+      codec = await ui.instantiateImageCodec(widget.entry.bytes);
+      final frame = await codec.getNextFrame();
+      if (mounted) {
+        setState(() => _image = frame.image);
+      } else {
+        frame.image.dispose();
+      }
+    } on Exception {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      codec?.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
+    final colors = ShadTheme.of(context).colorScheme;
+    final id = widget.entry.identifier;
+    final image = _image;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          style: textTheme.labelMedium?.copyWith(
-            color: colorScheme.primary,
-            fontWeight: FontWeight.bold,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: colors.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(1),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Checkerboard(
+                child: SizedBox(
+                  height: 150,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: _thumbnail(image),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 4),
-        ...children,
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: id,
+                child: Text(
+                  id,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+            _CopyButton(label: 'identifier', value: id),
+          ],
+        ),
+        if (image != null)
+          _SourceDetails(width: image.width, height: image.height),
+        if (image != null || widget.placement != null)
+          _AtlasDetails(
+            pageSize: widget.pageSize,
+            image: image,
+            placement: widget.placement,
+          ),
+      ],
+    );
+  }
+
+  Widget _thumbnail(ui.Image? image) {
+    if (_failed) {
+      return const Center(
+        child: Text('Preview unavailable', textAlign: TextAlign.center),
+      );
+    }
+    if (image == null) {
+      return const Center(
+        child: SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+        ),
+      );
+    }
+    return RawImage(
+      image: image,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.none,
+    );
+  }
+}
+
+class _SourceDetails extends StatelessWidget {
+  const _SourceDetails({required this.width, required this.height});
+
+  final int width;
+  final int height;
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = width * height * 4;
+    final kb = bytes / 1024;
+    return _Section(
+      title: 'Source image',
+      properties: {
+        'Dimensions': '$width × $height px',
+        'Decoded size': kb >= 1024
+            ? '${(kb / 1024).toStringAsFixed(2)} MB'
+            : '${kb.toStringAsFixed(1)} KB',
+        'Bytes': bytes.toString().replaceAllMapped(
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+          (match) => '${match[1]},',
+        ),
+      },
+    );
+  }
+}
+
+class _AtlasDetails extends StatelessWidget {
+  const _AtlasDetails({
+    required this.pageSize,
+    required this.image,
+    required this.placement,
+  });
+
+  final int pageSize;
+  final ui.Image? image;
+  final _Placement? placement;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = placement?.page;
+    final sprite = placement?.sprite;
+    final trim = sprite?.frame.trimRect;
+    final occupied = sprite == null
+        ? image!.width * image!.height
+        : sprite.packedWidth * sprite.packedHeight;
+    final width = page?.width ?? pageSize;
+    final height = page?.height ?? pageSize;
+    final coverage = occupied * 100 / (width * height);
+    final percentage = coverage > 0 && coverage < 0.01
+        ? '<0.01%'
+        : '${coverage.toStringAsFixed(2)}%';
+    return _Section(
+      title: page == null
+          ? 'Atlas estimate'
+          : 'Atlas page ${page.pageIndex + 1}',
+      action: sprite == null
+          ? null
+          : _CopyButton(
+              label: 'packed rectangle',
+              value:
+                  '${sprite.x}, ${sprite.y}, ${sprite.packedWidth}, ${sprite.packedHeight}',
+            ),
+      properties: {
+        'Page size': '$width × $height',
+        'Coverage': percentage,
+        if (sprite != null) ...{
+          'Position': '${sprite.x}, ${sprite.y}',
+          'Packed size': '${sprite.packedWidth} × ${sprite.packedHeight}',
+          'Rotated': sprite.rotated ? 'Yes' : 'No',
+          'Trimmed': trim!.isTrimmed ? 'Yes' : 'No',
+          if (trim.isTrimmed) ...{
+            'Trimmed size': '${trim.width} × ${trim.height}',
+            'Trim offset': '${trim.offsetX}, ${trim.offsetY}',
+          },
+        },
+      },
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.properties, this.action});
+
+  final String title;
+  final Map<String, String> properties;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ShadTheme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        const Divider(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (action != null) action!,
+          ],
+        ),
+        const SizedBox(height: 6),
+        for (final property in properties.entries)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Text(
+                    property.key,
+                    style: text.bodySmall?.copyWith(
+                      color: colors.mutedForeground,
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      property.value,
+                      textAlign: TextAlign.right,
+                      style: text.bodySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.label,
-    required this.value,
-  });
+class _CopyButton extends StatelessWidget {
+  const _CopyButton({required this.label, required this.value});
 
   final String label;
   final String value;
 
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          Text(
-            value,
-            style: textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CheckerboardBackground extends StatelessWidget {
-  const _CheckerboardBackground({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _CheckerboardPainter(),
-      child: child,
-    );
-  }
-}
-
-class _CheckerboardPainter extends CustomPainter {
-  static const _squareSize = 8.0;
-  static const _lightColor = Color(0xFFE0E0E0);
-  static const _darkColor = Color(0xFFBDBDBD);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final lightPaint = Paint()..color = _lightColor;
-    final darkPaint = Paint()..color = _darkColor;
-
-    final cols = (size.width / _squareSize).ceil();
-    final rows = (size.height / _squareSize).ceil();
-
-    for (var row = 0; row < rows; row++) {
-      for (var col = 0; col < cols; col++) {
-        final isLight = (row + col).isEven;
-        final paint = isLight ? lightPaint : darkPaint;
-        canvas.drawRect(
-          Rect.fromLTWH(
-            col * _squareSize,
-            row * _squareSize,
-            _squareSize,
-            _squareSize,
-          ),
-          paint,
-        );
-      }
+  Future<void> _copy(BuildContext context) async {
+    final toaster = ShadToaster.of(context);
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+      if (!context.mounted) return;
+      toaster.show(
+        const ShadToast(
+          title: Text('Copied to clipboard'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } on PlatformException {
+      if (!context.mounted) return;
+      toaster.show(
+        const ShadToast.destructive(title: Text('Clipboard unavailable')),
+      );
     }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) {
+    return EditorIconButton(
+      icon: LucideIcons.copy,
+      size: 28,
+      tooltip: 'Copy $label',
+      onPressed: () => _copy(context),
+    );
+  }
 }

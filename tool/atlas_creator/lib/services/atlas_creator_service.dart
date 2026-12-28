@@ -51,10 +51,33 @@ class AtlasCreatorService {
     if (settings.exportAsZip) {
       return _exportAtlasAsZip(resultWithAnimations, settings);
     }
-    if (kIsWeb) {
-      return _exportAtlasWeb(resultWithAnimations, settings);
+    final directory = kIsWeb
+        ? null
+        : await FilePicker.platform.getDirectoryPath(
+            dialogTitle: 'Select output folder',
+          );
+    if (!kIsWeb && directory == null) return false;
+    Future<void> save(String name, Uint8List bytes) async {
+      if (kIsWeb) {
+        downloadFile(name, bytes);
+      } else {
+        await File('$directory/$name').writeAsBytes(bytes);
+      }
     }
-    return _exportAtlasNative(resultWithAnimations, settings);
+
+    final serializer = AtlasSerializer.create(settings.metadataFormat);
+    final metadata = serializer.serialize(
+      resultWithAnimations,
+      '${settings.baseName}_',
+    );
+    await save(
+      '${settings.baseName}.${serializer.fileExtension}',
+      utf8.encode(metadata),
+    );
+    for (final (i, page) in resultWithAnimations.pages.indexed) {
+      await save('${settings.baseName}_$i.png', await _encodePng(page.image));
+    }
+    return true;
   }
 
   Future<bool> _exportAtlasAsZip(
@@ -82,56 +105,6 @@ class AtlasCreatorService {
     if (savePath == null) return false;
 
     await File(savePath).writeAsBytes(zipBytes);
-    return true;
-  }
-
-  Future<bool> _exportAtlasWeb(
-    AtlasResult result,
-    ExportSettings settings,
-  ) async {
-    final serializer = AtlasSerializer.create(settings.metadataFormat);
-    final metadata = serializer.serialize(result, '${settings.baseName}_');
-    final metadataBytes = utf8.encode(metadata);
-    final metadataFileName = '${settings.baseName}.${serializer.fileExtension}';
-
-    downloadFile(metadataFileName, metadataBytes);
-
-    for (var i = 0; i < result.pages.length; i++) {
-      final page = result.pages[i];
-      final imageBytes = await _encodePng(page.image);
-      final imageFileName = '${settings.baseName}_$i.png';
-
-      downloadFile(imageFileName, imageBytes);
-    }
-
-    return true;
-  }
-
-  Future<bool> _exportAtlasNative(
-    AtlasResult result,
-    ExportSettings settings,
-  ) async {
-    final outputDir = await FilePicker.platform.getDirectoryPath(
-      dialogTitle: 'Select Output Directory',
-    );
-
-    if (outputDir == null) return false;
-
-    final serializer = AtlasSerializer.create(settings.metadataFormat);
-    final metadata = serializer.serialize(result, '${settings.baseName}_');
-    final metadataBytes = utf8.encode(metadata);
-    final metadataFileName = '${settings.baseName}.${serializer.fileExtension}';
-
-    await File('$outputDir/$metadataFileName').writeAsBytes(metadataBytes);
-
-    for (var i = 0; i < result.pages.length; i++) {
-      final page = result.pages[i];
-      final imageBytes = await _encodePng(page.image);
-      final imageFileName = '${settings.baseName}_$i.png';
-
-      await File('$outputDir/$imageFileName').writeAsBytes(imageBytes);
-    }
-
     return true;
   }
 

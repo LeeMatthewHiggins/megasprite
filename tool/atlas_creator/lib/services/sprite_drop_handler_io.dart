@@ -41,13 +41,11 @@ Future<List<({String name, String path, Uint8List bytes})>> _readDirectory(
         final bytes = await entity.readAsBytes();
         final relativePath = entity.path.substring(rootPath.length + 1);
         final fullPath = '$rootName${Platform.pathSeparator}$relativePath';
-        results.add(
-          (
-            name: entity.path.split(Platform.pathSeparator).last,
-            path: fullPath,
-            bytes: bytes,
-          ),
-        );
+        results.add((
+          name: entity.path.split(Platform.pathSeparator).last,
+          path: fullPath,
+          bytes: bytes,
+        ));
       } on Exception catch (e) {
         debugPrint('Failed to read ${entity.path}: $e');
       }

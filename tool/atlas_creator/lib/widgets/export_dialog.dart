@@ -1,5 +1,7 @@
+import 'package:atlas_creator/widgets/editor_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class ExportSettings {
   const ExportSettings({
@@ -26,106 +28,84 @@ class ExportDialog extends StatefulWidget {
 }
 
 class _ExportDialogState extends State<ExportDialog> {
-  late SerializerFormat _metadataFormat;
-  final _baseNameController = TextEditingController(text: 'atlas');
+  late SerializerFormat _metadataFormat = widget.initialMetadataFormat;
+  static const _defaultName = 'atlas';
+  String _baseName = _defaultName;
   bool _exportAsZip = true;
 
-  @override
-  void initState() {
-    super.initState();
-    _metadataFormat = widget.initialMetadataFormat;
+  String? get _nameError {
+    if (_baseName.isEmpty) return 'Enter a base name.';
+    if (_baseName.contains(RegExp(r'[/\\]'))) {
+      return 'Use a name without a path.';
+    }
+    return null;
   }
 
-  @override
-  void dispose() {
-    _baseNameController.dispose();
-    super.dispose();
+  String get _files {
+    final name = _exportAsZip ? AtlasArchive.descriptorBaseName : _baseName;
+    final files =
+        '$name.${_metadataFormat.fileExtension} and ${_baseName}_0.png';
+    return _exportAsZip ? '$_baseName.zip includes $files.' : files;
+  }
+
+  void _export() {
+    if (_nameError != null) return;
+    Navigator.of(context).pop(
+      ExportSettings(
+        metadataFormat: _metadataFormat,
+        baseName: _baseName,
+        exportAsZip: _exportAsZip,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return AlertDialog(
-      title: const Text('Export Atlas'),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _baseNameController,
-              decoration: const InputDecoration(
-                labelText: 'Base Name',
-                helperText:
-                    'Files will be named: {base}_0.png, {base}.json, etc.',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Metadata Format',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<SerializerFormat>(
-              segments: SerializerFormat.values.map((format) {
-                return ButtonSegment(
-                  value: format,
-                  label: Text(_metadataLabel(format)),
-                );
-              }).toList(),
-              selected: {_metadataFormat},
-              onSelectionChanged: (selected) {
-                setState(() => _metadataFormat = selected.first);
-              },
-            ),
-            const SizedBox(height: 24),
-            SwitchListTile(
-              title: const Text('Export as ZIP'),
-              subtitle:
-                  const Text('Bundle all files into a single ZIP archive'),
-              value: _exportAsZip,
-              onChanged: (value) {
-                setState(() => _exportAsZip = value);
-              },
-              contentPadding: EdgeInsets.zero,
-            ),
-          ],
-        ),
+    return EditorDialog(
+      title: 'Export atlas',
+      icon: LucideIcons.download,
+      action: ShadButton(
+        enabled: _nameError == null,
+        onPressed: _export,
+        child: const Text('Export'),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            final baseName = _baseNameController.text.trim();
-            if (baseName.isEmpty) return;
-
-            Navigator.of(context).pop(
-              ExportSettings(
-                metadataFormat: _metadataFormat,
-                baseName: baseName,
-                exportAsZip: _exportAsZip,
-              ),
-            );
-          },
-          child: const Text('Export'),
-        ),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 18,
+        children: [
+          EditorField(
+            label: 'Base name',
+            error: _nameError,
+            child: ShadInput(
+              initialValue: _defaultName,
+              autocorrect: false,
+              onChanged: (name) => setState(() => _baseName = name.trim()),
+              onSubmitted: (_) => _export(),
+            ),
+          ),
+          EditorSelect<SerializerFormat>(
+            label: 'Metadata format',
+            value: _metadataFormat,
+            options: SerializerFormat.values,
+            display: (format) => switch (format) {
+              SerializerFormat.texturePackerJson => 'TexturePacker JSON',
+              SerializerFormat.minimalJson => 'Minimal JSON',
+              SerializerFormat.yaml => 'YAML',
+            },
+            hint: _metadataFormat == SerializerFormat.yaml
+                ? 'MegaSprite can only load JSON metadata.'
+                : null,
+            onChanged: (format) => setState(() => _metadataFormat = format),
+          ),
+          const ShadSeparator.horizontal(margin: EdgeInsets.zero),
+          ShadSwitch(
+            value: _exportAsZip,
+            onChanged: (value) => setState(() => _exportAsZip = value),
+            label: const Text('Export as ZIP'),
+            sublabel: _nameError == null ? Text(_files) : null,
+          ),
+        ],
+      ),
     );
-  }
-
-  String _metadataLabel(SerializerFormat format) {
-    return switch (format) {
-      SerializerFormat.texturePackerJson => 'TexturePacker',
-      SerializerFormat.minimalJson => 'Minimal',
-      SerializerFormat.yaml => 'YAML',
-    };
   }
 }

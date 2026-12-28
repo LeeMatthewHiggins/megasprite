@@ -1,5 +1,5 @@
 import 'package:archive/archive.dart';
-import 'package:atlas_creator/screens/atlas_creator_screen.dart';
+import 'package:atlas_creator/models/sprite_entry.dart';
 import 'package:atlas_creator/services/sprite_drop_handler_io.dart'
     if (dart.library.js_interop) 'package:atlas_creator/services/sprite_drop_handler_web.dart';
 import 'package:desktop_drop/desktop_drop.dart';

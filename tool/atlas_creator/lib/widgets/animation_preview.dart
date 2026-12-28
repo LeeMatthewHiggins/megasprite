@@ -1,35 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:atlas_creator/models/animation_entry.dart';
+import 'package:atlas_creator/widgets/editor_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:megasprite/megasprite.dart';
-
-class _CompactIconButton extends StatelessWidget {
-  const _CompactIconButton({
-    required this.icon,
-    required this.onPressed,
-    this.tooltip,
-  });
-
-  static const double _size = 32;
-  static const double _iconSize = 18;
-
-  final IconData icon;
-  final VoidCallback onPressed;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      icon: Icon(icon, size: _iconSize),
-      onPressed: onPressed,
-      tooltip: tooltip,
-      padding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints(minWidth: _size, minHeight: _size),
-    );
-  }
-}
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class AnimationPreview extends StatefulWidget {
   const AnimationPreview({
@@ -38,7 +13,16 @@ class AnimationPreview extends StatefulWidget {
     required this.isPlaying,
     required this.onPlayPauseToggle,
     super.key,
-  });
+  }) : _expanded = false;
+
+  const AnimationPreview._expanded({
+    required this.animation,
+    required this.result,
+    required this.isPlaying,
+    required this.onPlayPauseToggle,
+  }) : _expanded = true;
+
+  final bool _expanded;
 
   final AnimationEntry animation;
   final AtlasResult result;
@@ -125,11 +109,17 @@ class _AnimationPreviewState extends State<AnimationPreview>
       _controller = AnimatedSpriteController(
         animatedSprite: _animatedSprite!,
         vsync: this,
-      );
+      )..addListener(_onPlaybackChanged);
 
       if (widget.isPlaying) {
         _controller!.play();
       }
+    }
+  }
+
+  void _onPlaybackChanged() {
+    if (widget.isPlaying && _controller!.isCompleted) {
+      widget.onPlayPauseToggle();
     }
   }
 
@@ -145,8 +135,8 @@ class _AnimationPreviewState extends State<AnimationPreview>
     super.dispose();
   }
 
-  Future<void> _showExpandedPreview() async {
-    await showDialog<void>(
+  void _expand() {
+    showDialog<void>(
       context: context,
       builder: (context) => ExpandedAnimationPreviewDialog(
         animation: widget.animation,
@@ -158,97 +148,115 @@ class _AnimationPreviewState extends State<AnimationPreview>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    if (_animatedSprite == null || _controller == null) {
-      return ColoredBox(
-        color: colorScheme.surfaceContainerHighest,
-        child: Center(
-          child: Text(
-            'No valid frames',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-          ),
+    final controller = _controller;
+    final colors = ShadTheme.of(context).colorScheme;
+    if (controller == null) {
+      return Center(
+        child: Text(
+          'No valid frames',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: colors.mutedForeground),
         ),
       );
     }
 
-    return ColoredBox(
-      color: colorScheme.surfaceContainerHighest,
-      child: Stack(
-        children: [
-          Row(
+    final canvas = Checkerboard(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: ListenableBuilder(
+          listenable: controller,
+          builder: (context, child) => FittedAnimationCanvas(
+            sprite: controller.currentSprite,
+            pageIndex: controller.animatedSprite.currentFrame.pageIndex,
+            result: widget.result,
+          ),
+        ),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = box.maxHeight < 156 && box.maxWidth >= 240;
+        if (compact) {
+          return Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(8),
+              Expanded(child: canvas),
+              SizedBox(
+                width: 144,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    _CompactIconButton(
-                      icon: widget.isPlaying ? Icons.pause : Icons.play_arrow,
-                      onPressed: widget.onPlayPauseToggle,
-                    ),
-                    _CompactIconButton(
-                      icon: Icons.replay,
-                      onPressed: () {
-                        _controller?.stop();
-                        if (widget.isPlaying) {
-                          _controller?.play();
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const VerticalDivider(width: 1),
-              Expanded(
-                child: ListenableBuilder(
-                  listenable: _controller!,
-                  builder: (context, child) {
-                    return FittedAnimationCanvas(
-                      sprite: _controller!.currentSprite,
-                      pageIndex: _animatedSprite!.currentFrame.pageIndex,
-                      result: widget.result,
-                    );
-                  },
-                ),
-              ),
-              const VerticalDivider(width: 1),
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ListenableBuilder(
-                      listenable: _controller!,
-                      builder: (context, child) {
-                        return Text(
-                          'Frame: ${_controller!.currentFrameIndex + 1}/${_animatedSprite!.frameCount}',
-                          style: Theme.of(context).textTheme.labelSmall,
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Duration: ${widget.animation.totalDuration.inMilliseconds}ms',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
+                    _position(controller),
+                    const SizedBox(height: 6),
+                    _controls(controller, compact: true),
                   ],
                 ),
               ),
             ],
-          ),
-          Positioned(
-            top: 2,
-            right: 2,
-            child: _CompactIconButton(
-              icon: Icons.fullscreen,
-              tooltip: 'Expand',
-              onPressed: _showExpandedPreview,
+          );
+        }
+        return Column(
+          children: [
+            Expanded(child: canvas),
+            const Divider(height: 1),
+            _controls(controller),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _position(AnimatedSpriteController controller) {
+    final sprite = controller.animatedSprite;
+    final duration = sprite.totalDuration.inMilliseconds;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, child) => Text(
+        '${controller.currentFrameIndex + 1} / ${sprite.frameCount}  ·  $duration ms',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelMedium,
+      ),
+    );
+  }
+
+  Widget _controls(
+    AnimatedSpriteController controller, {
+    bool compact = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Tooltip(
+            message: widget.isPlaying ? 'Pause' : 'Play',
+            child: ShadIconButton(
+              width: 32,
+              height: 32,
+              padding: EdgeInsets.zero,
+              icon: Icon(
+                widget.isPlaying ? LucideIcons.pause : LucideIcons.play,
+                size: 16,
+              ),
+              onPressed: widget.onPlayPauseToggle,
             ),
           ),
+          const SizedBox(width: 4),
+          EditorIconButton(
+            tooltip: 'Restart',
+            icon: LucideIcons.rotateCcw,
+            onPressed: controller.reset,
+          ),
+          if (!compact) Expanded(child: _position(controller)),
+          if (!widget._expanded)
+            EditorIconButton(
+              tooltip: 'Expand',
+              icon: LucideIcons.maximize2,
+              onPressed: _expand,
+            ),
         ],
       ),
     );
@@ -275,7 +283,7 @@ class FittedAnimationCanvas extends StatelessWidget {
   Widget build(BuildContext context) {
     final index = pageIndex;
     if (index < 0 || index >= result.pages.length) {
-      return const Center(child: Icon(Icons.broken_image_outlined));
+      return const Center(child: Icon(LucideIcons.imageOff));
     }
 
     final page = result.pages[index];
@@ -335,88 +343,35 @@ class ExpandedAnimationPreviewDialog extends StatefulWidget {
 }
 
 class _ExpandedAnimationPreviewDialogState
-    extends State<ExpandedAnimationPreviewDialog>
-    with SingleTickerProviderStateMixin {
-  static const double _maxDialogWidth = 720;
-  static const double _maxDialogHeight = 600;
-  static const double _screenFraction = 0.85;
-
-  AnimatedSprite? _animatedSprite;
-  AnimatedSpriteController? _controller;
-  bool _isPlaying = false;
-
-  @override
-  void initState() {
-    super.initState();
-
-    if (widget.animation.frames.isEmpty) return;
-
-    final descriptor = widget.animation.toDescriptor();
-    _animatedSprite = AnimatedSpriteLoader.fromDescriptor(
-      descriptor,
-      widget.result.toSpriteLocationMap(),
-    );
-
-    if (_animatedSprite!.frameCount > 0) {
-      _controller = AnimatedSpriteController(
-        animatedSprite: _animatedSprite!,
-        vsync: this,
-      );
-      _isPlaying = widget.initiallyPlaying;
-      if (_isPlaying) {
-        _controller!.play();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  void _togglePlayPause() {
-    setState(() {
-      _isPlaying = !_isPlaying;
-      if (_isPlaying) {
-        _controller?.play();
-      } else {
-        _controller?.pause();
-      }
-    });
-  }
-
-  void _replay() {
-    _controller?.stop();
-    if (_isPlaying) _controller?.play();
-  }
+    extends State<ExpandedAnimationPreviewDialog> {
+  late bool _playing = widget.initiallyPlaying;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final screenSize = MediaQuery.sizeOf(context);
-    final width = math.min(_maxDialogWidth, screenSize.width * _screenFraction);
-    final height =
-        math.min(_maxDialogHeight, screenSize.height * _screenFraction);
-
     return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      backgroundColor: ShadTheme.of(context).colorScheme.background,
+      clipBehavior: Clip.antiAlias,
       child: SizedBox(
-        width: width,
-        height: height,
+        width: 720,
+        height: 600,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       widget.animation.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
+                  EditorIconButton(
+                    tooltip: 'Close preview',
+                    icon: LucideIcons.x,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -424,63 +379,13 @@ class _ExpandedAnimationPreviewDialogState
             ),
             const Divider(height: 1),
             Expanded(
-              child: _animatedSprite == null || _controller == null
-                  ? Center(
-                      child: Text(
-                        'No valid frames',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                      ),
-                    )
-                  : ColoredBox(
-                      color: colorScheme.surfaceContainerHighest,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: ListenableBuilder(
-                          listenable: _controller!,
-                          builder: (context, child) {
-                            return FittedAnimationCanvas(
-                              sprite: _controller!.currentSprite,
-                              pageIndex:
-                                  _animatedSprite!.currentFrame.pageIndex,
-                              result: widget.result,
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-            ),
-            if (_animatedSprite != null && _controller != null) ...[
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
-                      onPressed: _togglePlayPause,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.replay),
-                      onPressed: _replay,
-                    ),
-                    const Spacer(),
-                    ListenableBuilder(
-                      listenable: _controller!,
-                      builder: (context, child) {
-                        return Text(
-                          'Frame ${_controller!.currentFrameIndex + 1}/'
-                          '${_animatedSprite!.frameCount} • '
-                          '${widget.animation.totalDuration.inMilliseconds}ms',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        );
-                      },
-                    ),
-                  ],
-                ),
+              child: AnimationPreview._expanded(
+                animation: widget.animation,
+                result: widget.result,
+                isPlaying: _playing,
+                onPlayPauseToggle: () => setState(() => _playing = !_playing),
               ),
-            ],
+            ),
           ],
         ),
       ),
