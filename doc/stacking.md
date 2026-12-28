@@ -32,6 +32,18 @@ void drawModel(Canvas canvas, SpriteStackPainter stack, Offset centre,
 
 For 24 tightly packed 96 × 96 tiles, use `SpriteStackPainter(atlas: atlas, tileSize: 96)`. The example uses one source pixel of physical height per slice. Multiply `lift` by the desired height for thicker layers. A pitch of 1 is a top view. Smaller positive values reveal the sides. To inspect one tile, pass its zero-based index as `firstLayer` and set `layers` to 1.
 
+[Signal Isle](../example/lib/signal/models.dart) packs the props and walking poses in a shared sheet. Each pose starts at a different `firstLayer`. A separate [16-layer stack](../example/lib/signal/relief_slices.dart) covers the coast, beach, cliffs and plateau.
+
+The [two YAML map files](../example/README.md#editing-the-signal-isle-map) feed one immutable `Island` into the mission, terrain and lighting passes. A single traversal computes terrain heights and shades the slices from north-west to south-east. With the current sun direction, each shadow ray samples columns that have already been visited. If the sun moves to a different quadrant, adjust the traversal order or calculate all heights before tracing shadows.
+
+Try **Q** or **E** to turn the island. The [camera](../example/lib/signal/camera.dart) rotates each footprint and lifts the model to the terrain surface. The [field painter](../example/lib/signal/field.dart) sorts by depth before applying lift. During a turn it projects the visible stacks directly. When the camera stops, it caches each stationary body separately so a palm can fade independently as a scout walks behind it.
+
+Keep a shadow fixed on the island by projecting its slices along a [sun vector](../example/lib/signal/sun.dart) in world coordinates. Applying the model's vertical compression to this ground projection makes shadows slide during a turn. Signal Isle [bakes fixed shadows](../example/lib/signal/terrain_shadows.dart) onto the exposed terrain layers, including the sides of cliffs. It combines moving shadows in a separate pass before drawing the bodies. The [rotation test](../example/test/signal_stacks_test.dart) undoes the camera rotation and compares the resulting shadow masks.
+
+For local lights, press **L** during a firefight. [CombatLighting](../example/lib/signal/lighting.dart) collects the active rifle tips and blasts once per frame. The [terrain shader](../example/shaders/signal_ground.frag) finds the highest visible slice under each pixel. The [model shader](../example/shaders/signal_model.frag) reverses the stack projection to recover the visible voxel and its baked normal. Apply the light after drawing each body so a lit wall cannot shine through a soldier in front of it.
+
+Both passes trace towards the light in world coordinates through a shared [720 × 450 field](../example/lib/signal/light_field.dart). Each texel covers two world units per side. Red stores ground elevation, green the lowest occupied height and blue the exclusive top. This single interval can close gaps between overlapping casters. Static columns are cached. Only frames with visible shadow-casting lights need to add current poses and replace destroyed structures with debris. A ray takes three world units per step on its longest axis, covering the maximum 280-unit reach within 96 steps.
+
 [Pocket Rally](../example/lib/pocket_rally/prop_stacks.dart) uses this painter for scenery and projects the same slices along the sun to cache ground shadows. It shares one sheet per kind of prop and caches a projection for each placement. A transparent margin permits smooth sampling with `filterQuality: FilterQuality.low`. Dispose every painter before disposing its shared atlas.
 
 ## Data and cost

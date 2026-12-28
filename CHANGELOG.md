@@ -1,6 +1,8 @@
 ## Unreleased
 
-- Add Pocket Rally with two tabletop tracks and use Dentity 2.0 in both games. Pocket Rally uses typed queries for driving and timing. Ring Miner uses packed particle data.
+- Add Signal Isle, a squad tactics example with a rotating camera, sprite stacks, medical pickups, explosive cover and a two-relay extraction mission. Muzzle flashes and explosions light the terrain and models and cast shadows. Open the gallery with `?idea=signal` and press **L** to compare lighting modes.
+- Move the Signal Isle layout into editable `terrain.yaml` and `objects.yaml` assets. Bake the terrain heights and shadows in a single traversal.
+- Add Pocket Rally with two tabletop tracks and use Dentity 2.0 in the example games. Pocket Rally uses typed queries for driving and timing. Ring Miner uses packed particle data.
 - Add `SpriteStackPainter` for projecting square slices in a single atlas draw. Atlas painters now accept a filter quality and still default to nearest-neighbour sampling.
 - Build atlases and slice sprite sheets with the shared Dart pipeline, the CLI or Atlas Creator. Edit animation timelines and export frame durations and loop modes with the atlas.
 - Play animations across atlas pages with `AnimatedSprite` and `AnimatedSpriteController`. Preserve fractional milliseconds between ticks and reject nonpositive frame durations.

@@ -1,11 +1,12 @@
 # MegaSprite examples
 
-Run the gallery from this directory with `flutter pub get` and `flutter run`. Pocket Rally, Ring Miner, Idea gallery, Shadow grid, Orbit, Stack lab and Pack and reload generate their own artwork. The drop target needs a desktop that accepts file drops.
+Run the gallery from this directory with `flutter pub get` and `flutter run`. Signal Isle, Pocket Rally, Ring Miner, Idea gallery, Shadow grid, Orbit, Stack lab and Pack and reload generate their own artwork. The drop target needs a desktop that accepts file drops.
 
 ![The Beacon and Roadster stacks with shaded edges and a translucent contour view](assets/stacks.png)
 
 | Entry point | What to try |
 | --- | --- |
+| [Signal Isle](lib/signal_isle.dart) | [Command a four-person squad](#signal-isle) on a tropical island. Attack a radio tower, toss grenades over cover and return to the beach. |
 | [Pocket Rally](lib/pocket_rally.dart) | [Race miniature cars](#pocket-rally) across a breakfast table or an art desk. Switch on night mode to see the headlights and shadows. |
 | [Ring Miner](lib/ring_miner.dart) | [Fly through a planetary ring](#ring-miner) and cut spinning asteroids to collect ice, gold and amethyst. [Measure the cost of lighting and shadows](tool/RING.md) during flight. |
 | [Idea gallery](lib/idea_gallery.dart) | [Explore twelve effects](../doc/idea-gallery.md) including a springy lighthouse and a destructible arch. [Compare moving and baked lights](tool/LIGHT_PROFILE.md) on the same scene. |
@@ -23,6 +24,7 @@ Run the gallery from this directory with `flutter pub get` and `flutter run`. Po
 Launch any example directly.
 
 ```sh
+flutter run -t lib/signal_isle.dart
 flutter run -t lib/pocket_rally.dart
 flutter run -t lib/ring_miner.dart
 flutter run -t lib/idea_gallery.dart
@@ -32,6 +34,94 @@ flutter run -t lib/stack_lab.dart
 flutter run -t lib/atlas_round_trip.dart
 flutter run -t lib/drop_demo.dart
 ```
+
+## Signal Isle
+
+![Four blue scouts at the beach with two red radio towers inland](../doc/signal-isle.png)
+
+Choose **Signal Isle**, open `?idea=signal` on the web, or run
+`flutter run -t lib/signal_isle.dart` from the `example` directory.
+Destroy both radio relays and bring **every survivor** back to the dashed
+landing circle on the western beach. The simulation waits for your first
+order. Try the fuel drum near the western sandbags, then approach relay A.
+
+| Action | Controls |
+| --- | --- |
+| Move in formation | Click or tap a clearing. A dotted line shows a scout's route. |
+| Approach and attack | Tap a red sentry, a relay or a fuel drum. Scouts defend themselves when idle. |
+| Aim while moving | Hold the right mouse button and point. Cover stops shots. |
+| Throw over cover | Choose **Grenade** or press **G**, then tap within range. The squad shares four grenades. Blasts can hurt nearby allies. |
+| Split or regroup | Choose a portrait or press **1** to **4**. Choose **All** or press **A** to command everyone. |
+| Heal | Send a wounded scout to a white medical pack. It heals nearby squad members once. |
+| Rotate the view | Tap the curved arrows or press **Q** and **E** to turn 45° at a time. For any angle, hold **Shift** or the middle mouse button and drag sideways. |
+| Face north | Tap the yellow compass or press **N**. The arrow always points north. |
+| Look around | Drag to pan and scroll to zoom. **M** opens the north-up map. Press **M** again or choose a destination to return to your previous angle. |
+| Compare combat lighting | Press **L** or use **Combat lights** in the pause menu to cycle through **Shadows**, **Off** and **Direct**. Daylight stays on. |
+| Pause or retry | Press **Space** or use the pause button. Choose **Restart** from pause or after the mission ends. |
+
+The [mission](lib/signal/mission.dart) runs Dentity movement and combat
+systems at 60 fixed steps per second. A reachable-cell search routes around
+cover, then removes redundant waypoints. Destroyed structures release their
+footprints. Patrols, hit spread and the map use repeatable inputs.
+
+Turn the view to see the sandstone faces along the south coast. The
+[terrain generator](lib/signal/relief_slices.dart) cuts 16 horizontal layers
+from the shoreline and trail distance fields. The [camera](lib/signal/camera.dart)
+checks the highest visible layer under the pointer, so you can click on a
+trail above a cliff. Height affects rendering and picking. Movement and
+combat still use 2D footprints.
+
+The [field models](lib/signal/models.dart) share a sprite atlas. A grenade
+casts a travelling shadow, a broken relay leaves twisted metal, and a palm
+can fade to reveal a scout. [Stationary shadows](lib/signal/terrain_shadows.dart)
+are baked into the island's layers at load time. The [field painter](lib/signal/field.dart)
+draws moving shadows before the bodies and caches stationary bodies when a
+turn finishes. Surf, smoke and shot trails are screen effects.
+
+Fire across the landing pad or throw a grenade beside the first fuel drum.
+Pause during the flash and press **L** to compare the same instant. In
+**Direct**, a flash lights the ground, walls, equipment and uniforms that
+face it. **Shadows** also checks what stands between each surface and the
+flash. Look behind the sandbags and watch how the shadow changes when a
+barrel breaks apart.
+
+![The same blast without local light, with direct light and with shadows behind the scouts and palm trees](../doc/signal-lighting.png)
+
+The [lighting passes](lib/signal/lighting.dart) share the gallery's baked
+surface normals and shadow rays. A [height map](lib/signal/light_field.dart)
+tracks the terrain and the occupied span of each stack in island coordinates.
+All lights share one update per frame. Empty space between vertically
+overlapping objects can count as solid. A grenade receives light in flight
+and casts a daylight shadow, then becomes a local light on impact.
+
+### Editing the Signal Isle map
+
+Edit the two bundled YAML files, then restart the Flutter app to load your
+changes. The in-game **Restart** button resets the mission on the current
+map. Both files use `[x, y]` in world units. The north-west corner is
+`[0, 0]`. X increases eastward and Y increases southward within a 1440 × 900 map.
+
+| File | What to change |
+| --- | --- |
+| [terrain.yaml](assets/signal/terrain.yaml) | Trace the coast clockwise and place capes to steepen the cliffs. Keep the landing and two relay sites on land. The trails share coordinates through YAML anchors, so moving `&west` moves every `*west` endpoint. |
+| [objects.yaml](assets/signal/objects.yaml) | Set patrol spawn order, explosive barrel locations, medical supplies and fixed scenery. Use `[]` for an empty list. |
+
+For example, this entry under `props` places a palm with a smaller collision
+footprint. The [model names](lib/signal/island.dart) are case-sensitive.
+Yaw defaults to zero and turns clockwise in radians. Scale defaults to one
+and must be positive.
+
+```yaml
+- {model: palm, at: [149, 542], yaw: 1.1, scale: 0.9}
+```
+
+Use `barrels` for explosive fuel drums and `medkits` for collectible supplies.
+Props are stationary scenery. The [map reader](lib/signal/map_reader.dart)
+reports the offending file and field if a placement is invalid.
+
+Run `flutter test test/signal*_test.dart` from this directory to check the
+[map](test/signal_map_test.dart), mission, controls, rendered cliffs, camera
+turns and [lighting pixels](test/signal_lighting_test.dart).
 
 ## Pocket Rally
 
@@ -76,12 +166,13 @@ flutter test --dart-define=RALLY_PREVIEW=../doc/pocket-rally.png test/pocket_ral
 flutter test --dart-define=PROP_PREVIEW=../doc/pocket-props.png test/pocket_prop_stacks_test.dart
 ```
 
-## Dentity in the two games
+## Dentity in the three games
 
-The example app uses [Dentity 2.0](https://pub.dev/packages/dentity). The MegaSprite library has no ECS dependency. Run both game suites from the `example` directory.
+The example app uses [Dentity 2.0](https://pub.dev/packages/dentity). The MegaSprite library has no ECS dependency. Run the game suites from the `example` directory.
 
 ```sh
 flutter pub get
+flutter test test/signal*_test.dart
 flutter test test/pocket*_test.dart
 flutter test test/ring*_test.dart
 ```

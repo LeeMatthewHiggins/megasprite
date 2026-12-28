@@ -1,4 +1,4 @@
-// Shared by Shadow play and Ring Miner. The surface bake encodes a unit
+// Shared by Shadow play, Ring Miner and Signal Isle. The surface bake encodes a unit
 // normal in two bytes by folding the lower half of the octahedron.
 vec3 decodeNormal(vec2 rg) {
   vec2 f = 2.0*rg - 1.0;
