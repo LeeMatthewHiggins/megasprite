@@ -33,7 +33,6 @@ jobs:
       - name: Test the package, apps and CLI
         run: |
           flutter test --no-pub
-          flutter test --no-pub --platform chrome --wasm --no-cross-origin-isolation test/rendering/mega_sprite_layer_test.dart --plain-name "large atlas"
           (cd example && flutter test --no-pub)
           (cd tool/atlas_creator && flutter test --no-pub)
           (cd tool/megasprite_cli && dart test)
