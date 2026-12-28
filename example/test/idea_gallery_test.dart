@@ -372,7 +372,6 @@ void main() {
     await tester.tap(find.text('Try a cut'));
     await _ready(tester);
     expect(canUndo(), isTrue);
-    // The reproducible demo re-enables direct shadows and pauses the lamp.
     expect(checked(shadows), isTrue);
     expect(find.byTooltip('Play'), findsOneWidget);
     expect(find.text('Tap to cut · Drag to rotate'), findsOneWidget);
@@ -395,7 +394,6 @@ void main() {
     await _ready(tester);
     expect(canUndo(), isFalse);
 
-    // Landscape phone layout hides the thumbnail strip, keeping the arrows.
     tester.view.physicalSize = const Size(812, 375);
     await tester.pump();
     expect(find.text('Night watch'), findsNothing);

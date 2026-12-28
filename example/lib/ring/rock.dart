@@ -115,8 +115,7 @@ class Rock {
 
 const _layers = 18;
 
-// One byte per voxel. The high nibble selects the material, the low nibble
-// selects a shade. Keeping these together makes mineral seams survive edits.
+// Pack material and shade into the high and low nibbles of each voxel.
 const _palette = [
   0xff131127,
   0xff1b1935,
@@ -193,8 +192,7 @@ class _Geology {
   final Uint8List bottom;
   final Uint8List pixels;
 
-  // Small Voronoi faces give the crust sharp changes of slope. The nearest
-  // two faces give the distance to the edge of a fracture.
+  // The nearest two Voronoi faces determine distance to a fracture.
   Uint8List grow(int seed) {
     final random = math.Random(seed);
     final half = side / 2;
@@ -246,8 +244,6 @@ class _Geology {
         final i = y * side + x;
         final dome = math.sqrt(1 - r * r);
         final thickness = 2 + 6.5 * dome;
-        // Impact bowls are centred in the flatter facets. One lip faces
-        // the sun while the opposite wall falls into shadow.
         final crater = face.slope < -.35
             ? math.sqrt(near) / (.05 - .09 * face.slope)
             : 2.0;
@@ -257,8 +253,6 @@ class _Geology {
         tops[i] = top;
         bottom[i] = 9 - (thickness - .5 * face.slope).round().clamp(1, 9);
 
-        // Flat planes lit from the upper left, chipped ridges and shadow
-        // along the fissures. Most of the grain stays within one shade.
         final light = 6 +
             2 * dome -
             2 * r -
@@ -285,8 +279,6 @@ class _Geology {
                 : 0;
         final shade = light.round() + ridge + chip + rimLight;
 
-        // The main lode meanders across the core, occasionally breaking
-        // through to the surface. The second crosses it at depth.
         final along = c * u + s * v;
         final across = c * v - s * u;
         final bend = math.sin(7 * along + phase);
@@ -309,7 +301,6 @@ class _Geology {
               cross < .14 - .02 * level) {
             colour = secondary * 16 + (shade + z % 4).clamp(4, 14);
           } else {
-            // A faint reflected rim separates the unlit side from space.
             final rim = r > .91 ? (4 + chip - (z - 10).abs() ~/ 2) : 0;
             final tone = math.max(
               rim,
@@ -324,8 +315,7 @@ class _Geology {
     return tops;
   }
 
-  // Consume a temporary height mask with a four-way flood fill. The queue
-  // also holds each component's indices for the final radius calculation.
+  // Reuse each flood-fill queue to measure the fragment radius.
   List<Rock> components(Uint8List remaining) {
     final queue = Uint16List(remaining.length);
     final pieces = <Rock>[];

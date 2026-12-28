@@ -32,4 +32,8 @@
 *.iml
 *.log
 .DS_Store
-/doc/api-review.md
+/doc/atlas-creator.png
+/doc/drop-a-file.png
+/doc/orbit.png
+/doc/pack-and-reload.png
+/doc/shadow-grid.png

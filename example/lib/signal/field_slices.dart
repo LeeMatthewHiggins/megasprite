@@ -33,8 +33,6 @@ extension _Field on _Ink {
     if (z % 5 == 1) circle(x - 1, y - .5, radius - .5, 0xefab59);
   }
 
-  // Each frond arches above the stem before bending down under its own
-  // weight. Stagger the cuts along the two sides of the central rib.
   void _frond(int z, int i) {
     final high = i.isOdd;
     final length = high ? 20 : 26 + i % 3;
@@ -133,8 +131,7 @@ extension _Field on _Ink {
     }
   }
 
-  // Colour the outer rim itself: an outline on every slice would become a
-  // solid black wall when the drum turns away from its painted highlight.
+  // Outlining each slice would turn the far wall black from behind.
   void barrel(int z) {
     final band = z < 2 || z == 6 || z == 12 || z == 16;
     final r = band ? 8.0 : 7.5;
@@ -289,7 +286,6 @@ extension _Compound on _Ink {
     }
   }
 
-  // Concave bowl tipped towards the sky, with a red feed on a short arm.
   void _dish(int z) {
     final h = z - 45;
     final r = math.sqrt(126 - h * h);
@@ -320,7 +316,6 @@ extension _Compound on _Ink {
       _roof(z);
     }
 
-    // Short stovepipe with an open flue and steel rain cap.
     if (z >= 28) {
       if (z == 32) box(-20, -10, 8, 8, 0x526e7a);
       circle(-16, -6, 3, z == 40 ? 0x96a7ad : _slate);
@@ -330,8 +325,7 @@ extension _Compound on _Ink {
   }
 
   void _walls(int z) {
-    // Corner timbers sit proud of the horizontal boards. Turn the local
-    // frame with each wall, placing its outside surface along positive Y.
+    // Rotate each wall into a local frame with the exterior along positive Y.
     box(-23, -15, 46, 30, _plank(z, sun: true));
     for (final x in [-23.0, 20.0]) {
       box(x, -16, 3, 32, 0x603d34);
@@ -381,7 +375,6 @@ extension _Compound on _Ink {
       _shutter(z, -9, 23);
       _shutter(z, 6, 23);
     } else {
-      // Closed storm shutters, held together by a diagonal timber stay.
       if (z < 9 || z > 19) return;
       box(-7, 21, 14, 2, _ink);
       if (z == 9 || z == 19) return;
@@ -406,8 +399,7 @@ extension _Compound on _Ink {
     box(x + 1, y, 4, 2, glass);
     box(x + 6, y, 3, 2, glass);
     if (z == 14) box(x, y, 10, 2, 0x20647e);
-    // The outermost texel is empty in front of the glass. As the stack
-    // turns, the near jamb hides part of each recessed window.
+    // Leave the front texel empty so the jamb can occlude the recessed glass.
     c.drawRect(Rect.fromLTWH(x + 1, edge - 1, 8, 1), _recess);
   }
 

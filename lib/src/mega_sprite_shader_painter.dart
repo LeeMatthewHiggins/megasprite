@@ -17,6 +17,10 @@ import 'package:megasprite/src/texture_layout.dart';
 /// Supply a ticking `repaint` listenable for animation. For a static scene,
 /// keep a stable [frameId] and repaint after [pendingUpload] completes.
 ///
+/// On Flutter web, rasterize any recorded [ui.Picture] before reusing the
+/// shader with a new layout. Skwasm shares the shader's mutable uniforms
+/// with earlier recordings.
+///
 /// ```dart
 /// final program = await MegaSpriteShaderPainter.loadProgram();
 /// final shader = program.fragmentShader();
@@ -77,7 +81,7 @@ class MegaSpriteShaderPainter extends CustomPainter {
   /// each painter so each has its own mutable uniforms and samplers.
   static Future<ui.FragmentProgram> loadProgram() =>
       ui.FragmentProgram.fromAsset(
-        'packages/megasprite/shaders/sprite_shader.frag',
+        'packages/megasprite/${SpriteTextureLayout.shaderAsset}',
       );
 
   /// Whether the grid fits the shader's position texture layout.

@@ -19,7 +19,6 @@ import 'package:megasprite/src/models/sprite_frame.dart';
 /// CPU-heavy work can still delay UI frames. Use one builder per active build.
 /// [padding] applies to all four sides of each placement.
 class IsolateAtlasBuilder {
-  /// Configures decoding, trimming and packing for subsequent builds.
   IsolateAtlasBuilder({
     AtlasSizePreset sizePreset = AtlasBuilderConfig.defaultSizePreset,
     int padding = AtlasBuilderConfig.defaultPadding,

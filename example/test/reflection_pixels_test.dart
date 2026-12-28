@@ -70,8 +70,6 @@ void main() {
       orderedEquals(dielectric),
     );
 
-    // Move metalness to a different material without touching the model.
-    // A nonbinary value must work too, including on the mosaic itself.
     const jade = TempleMaterial.jade;
     scene.materials[jade] = scene.materials[jade]!.copyWith(metallic: .5);
     final inlay = await _draw(volume, scene);
@@ -93,7 +91,6 @@ void main() {
       () async {
     final volume = await LightVolume.load([], materials: true, spatial: true);
     addTearDown(volume.dispose);
-    // Disable shadows and AO to isolate changes due to the secondary ray.
     final scene = Scene(Idea.shadows)
       ..configureReflectionDemo()
       ..lampCount = 0

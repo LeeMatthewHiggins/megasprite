@@ -14,7 +14,6 @@ class AtlasArchiveContents {
         _folder =
             descriptorPath.substring(0, descriptorPath.lastIndexOf('/') + 1);
 
-  /// The text of the atlas descriptor file found in the archive.
   final String descriptorContent;
 
   final Archive _archive;

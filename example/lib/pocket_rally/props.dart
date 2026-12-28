@@ -84,9 +84,7 @@ const _glint = 0xc0ffffff;
 const _shadow = 0x482d1929;
 const _turquoise = 0x15989e;
 
-// Local artwork spans a circle of radius 100. Colours without an explicit
-// alpha channel are opaque. Keep pigment, glaze and specular highlights
-// separate so the silhouettes stay readable when the camera pulls back.
+// Local coordinates use a radius of 100. Colours default to opaque.
 class _Illustration {
   _Illustration(this.c);
 
@@ -160,8 +158,7 @@ class _Illustration {
     c.restore();
   }
 
-  // Three wavelengths make fried edges, liquid pools and fruit irregular
-  // while keeping the outline identical across rebuilds.
+  // Combine three wavelengths for irregular, repeatable outlines.
   Path _blob(double r, double ripple, int lobes) {
     final path = Path();
     for (var i = 0; i <= 96; i++) {

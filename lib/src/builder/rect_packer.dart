@@ -36,7 +36,6 @@ class PackedRect {
   final bool rotated;
 }
 
-/// One page of packed rectangles.
 class PackedPage {
   const PackedPage({
     required this.pageIndex,

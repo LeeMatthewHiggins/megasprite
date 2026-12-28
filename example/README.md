@@ -1,5 +1,7 @@
 # MegaSprite examples
 
+[Browse all demos](https://leematthewhiggins.github.io/megasprite/) · [Try the twelve shader effects](https://leematthewhiggins.github.io/megasprite/#ideas) · [Open Atlas Creator](https://leematthewhiggins.github.io/megasprite/atlas-creator/)
+
 Run the gallery from this directory with `flutter pub get` and `flutter run`. Signal Isle, Pocket Rally, Ring Miner, Idea gallery, Shadow grid, Orbit, Stack lab and Pack and reload generate their own artwork. The drop target needs a desktop that accepts file drops.
 
 ![The Beacon and Roadster stacks with shaded edges and a translucent contour view](assets/stacks.png)

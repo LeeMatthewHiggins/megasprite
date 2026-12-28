@@ -32,8 +32,7 @@ enum StackPass {
   body,
 }
 
-// Each screen pixel in a slice represents two world units. Leave enough
-// transparent margin for the tips of the palm leaves and the rifle muzzle.
+// Each pixel spans two world units. Leave room for palm tips and rifle muzzles.
 class _Form {
   _Form(this.layers, this.paint);
   final int layers;
@@ -306,8 +305,7 @@ class _Stack {
     double elevation, {
     required bool tint,
   }) {
-    // Ground coordinates have the same scale in both axes. Rotate the entire
-    // cast with the island and reserve foreshortening for the visible body.
+    // Apply foreshortening only to bodies. Ground coordinates use equal scales.
     c
       ..save()
       ..translate(pos.dx, pos.dy)
@@ -368,12 +366,10 @@ const _ink = 0x182135;
 const _slate = 0x334356;
 const _ivory = 0xfff3cf;
 
-// Integer-aligned, unfiltered stamps. Cross-sections are painted just once.
 class _Ink {
   _Ink(this.c);
   final Canvas c;
   final _pen = Paint()..isAntiAlias = false;
-  // Keep atlas order tied to the enum, independent of registration order.
   Iterable<_Form> scenery() sync* {
     final painters = <Model, void Function(int)>{
       Model.palm: palm,

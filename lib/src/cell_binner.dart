@@ -36,7 +36,6 @@ class SpriteCellBinner {
   final int gridRows;
   final bool trackCoverage;
 
-  // Diagnostic index bins are never materialized during fused packing.
   late final List<List<int>> _cellBins = List.generate(
     totalCells,
     (_) => List<int>.filled(_maxSpritesPerCell, 0),
@@ -134,7 +133,6 @@ class SpriteCellBinner {
       return false;
     }
 
-    // Clip to the viewport, including its potentially short last row/column.
     final left = math.max<double>(0, x0);
     final top = math.max<double>(0, y0);
     final right = math.min(canvasWidth, x1);

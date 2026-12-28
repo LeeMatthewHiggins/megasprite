@@ -92,7 +92,6 @@ String _finishJson(
 
 /// Emits a TexturePacker-style JSON object with MegaSprite page indices.
 class TexturePackerSerializer implements AtlasSerializer {
-  /// The JSON descriptor extension.
   @override
   String get fileExtension => 'json';
 
@@ -188,7 +187,6 @@ class TexturePackerSerializer implements AtlasSerializer {
 
 /// Emits compact JSON, omitting default rotation and trim fields.
 class MinimalJsonSerializer implements AtlasSerializer {
-  /// The JSON descriptor extension.
   @override
   String get fileExtension => 'json';
 
@@ -265,7 +263,6 @@ class MinimalJsonSerializer implements AtlasSerializer {
 
 /// Emits YAML with double-quoted names so strings like `true` stay strings.
 class YamlSerializer implements AtlasSerializer {
-  /// The YAML descriptor extension.
   @override
   String get fileExtension => 'yaml';
 

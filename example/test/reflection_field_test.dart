@@ -48,7 +48,6 @@ void main() {
         }
       }
     }
-    // Only the R channel of air may change.
     expect(listEquals(surface, original), isTrue);
     expect(() => bakeReflectionField(Uint8List(4)), throwsArgumentError);
   });

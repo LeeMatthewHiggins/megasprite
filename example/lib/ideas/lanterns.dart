@@ -19,11 +19,9 @@ int _address(int x, int y, int z) =>
 /// A short-range point source at the centre of an integer voxel.
 typedef LocalLamp = ({int x, int y, int z, int rgb});
 
-// Derive the fixtures from the *intact* model. Cutting a hole must never
-// move the lights or reshuffle a patch on the other side of the courtyard.
+// Anchor fixtures to the intact model so cuts never move distant lights.
 final _lamps = _placeLamps(_limit);
-// Dart initializes this longer sequence only for the high-count benchmark.
-// Both lists use the same seed, including the original 1,024-site prefix.
+// The high-count sequence must preserve the first 1,024 sites.
 final _extended = _placeLamps(maxMovingLights);
 
 /// A deterministic prefix of the fixtures used in the original experiment.
@@ -37,8 +35,6 @@ List<LocalLamp> _placeLamps(int limit) {
   final used = Uint8List(_plane * _layers);
   final lamps = <LocalLamp>[];
   final random = math.Random(0x1a17);
-  // Start at the centre of the compass rose. Then mount lights just off
-  // the tops and sides of stones. Prefer upward faces to undersides.
   const directions = [(0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)];
   for (var i = 0; i < limit * 512 && lamps.length < limit; i++) {
     final x = i == 0 ? 48 : random.nextInt(_side);
@@ -65,8 +61,6 @@ List<LocalLamp> _placeLamps(int limit) {
     }
     if (!clear) continue;
     used[target] = 1;
-    // Nearby lanterns share a hue. Keep sea blues and pinks distinct even
-    // when many lamps overlap, with gold at the centre of the compass.
     final rgb = switch ((a, b, c)) {
       (_, _, >= 26) => 0x9143ff,
       (< 36, _, _) => 0x0ae4ff,
@@ -109,7 +103,6 @@ Uint8List bakeLocalLights(Uint8List surface, List<LocalLamp> lamps) {
     result[p] = 255;
   }
   if (count == 0) return result;
-  // Compress the exposure of denser layouts to preserve coloured pools.
   final gain = .86 * math.sqrt(64 / math.max(64, count));
   for (var i = 0; i < count; i++) {
     final lamp = lamps[i];

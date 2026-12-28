@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Build the gallery and Atlas Creator for WebAssembly. Split large atlas draws on Skwasm to keep the renderer within its stack limit. Preserve packed position bytes when browsers premultiply uploaded images.
+- Add CLI discovery, atlas inspection and validation, generated Dart IDs and a read-only check for stale bindings.
+
 - Add Signal Isle, a squad tactics example with a rotating camera, sprite stacks, medical pickups, explosive cover and a two-relay extraction mission. Muzzle flashes and explosions light the terrain and models and cast shadows. Open the gallery with `?idea=signal` and press **L** to compare lighting modes.
 - Move the Signal Isle layout into editable `terrain.yaml` and `objects.yaml` assets. Bake the terrain heights and shadows in a single traversal.
 - Add Pocket Rally with two tabletop tracks and use Dentity 2.0 in the example games. Pocket Rally uses typed queries for driving and timing. Ring Miner uses packed particle data.

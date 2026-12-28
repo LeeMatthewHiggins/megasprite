@@ -22,7 +22,6 @@ class ProcessedSprite {
   final int pixelHash;
 }
 
-/// Where a processed sprite landed on a page.
 class SpritePlacement {
   const SpritePlacement({
     required this.spriteIndex,

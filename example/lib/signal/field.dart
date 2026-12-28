@@ -1,8 +1,6 @@
 part of '../signal_isle.dart';
 
-// The terrain, projected stacks and controls share one world-space transform.
-// Cache only the visible bodies. Fading a palm in front of a scout should
-// never fade its shadow on the ground.
+// Fading a palm over a scout must leave its ground shadow intact.
 class _Scenery {
   _Scenery(Terrain terrain)
       : fixtures = terrain.fixtures,
@@ -13,7 +11,7 @@ class _Scenery {
   ui.Image? _sheet;
   double? _rotation;
 
-  // Project stacks live while turning. Keep only the last settled angle.
+  // Cache only the settled angle to avoid baking every intermediate rotation.
   ui.Image? sheetFor(
     FieldModels art,
     double rotation, {
@@ -66,13 +64,11 @@ class _Scenery {
   static final _perRow = _sheetWidth ~/ _small.width;
   late final _band = (_largeCount / _columns).ceil() * _cell.height;
 
-  // Dynamic models have no sheet index. Cull them like full-sized props.
   bool _isDetail(int? i) => i != null && i >= _largeCount;
 
   Offset _anchor(int? i) =>
       _isDetail(i) ? const Offset(32, 38) : const Offset(92, 136);
 
-  // Pack the many small ferns, flowers and beach stones in a denser strip.
   Rect _tile(int i) {
     final small = _isDetail(i);
     final index = small ? i - _largeCount : i;
@@ -176,8 +172,7 @@ class _Field extends CustomPainter {
     for (final kit in game.medkits) {
       place(kit, kit);
     }
-    // Tint all moving silhouettes together on the ground. When the
-    // depth order changes, no shadow can be drawn across another body.
+    // Draw shadows together on the ground so they never overlap another body.
     canvas.saveLayer(clip, _shadow);
     for (final (_, pos, item) in visible) {
       if (item is! int) _dynamicStack(canvas, pos, item, StackPass.shadow);

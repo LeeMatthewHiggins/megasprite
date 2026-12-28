@@ -3,7 +3,6 @@
 /// All coordinates are in pixels before packing or rotation. Fully transparent
 /// frames retain the original dimensions but have zero width and height.
 class TrimRect {
-  /// Describes an upright crop relative to the untrimmed top-left corner.
   const TrimRect({
     required this.originalWidth,
     required this.originalHeight,

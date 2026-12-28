@@ -393,7 +393,6 @@ class Scene {
     polishGold();
     lampCount = 2;
     time = 6.7;
-    // The gate post lines up with the existing gold compass ring.
     pitch = .52;
     yaw = .33;
   }

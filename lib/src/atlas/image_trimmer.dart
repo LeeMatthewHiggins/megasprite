@@ -9,7 +9,6 @@ import 'package:megasprite/src/utils/pixel_utils.dart';
 
 /// Premultiplied RGBA pixels and their bounds in the original image.
 class TrimResult {
-  /// Pairs the cropped bytes with bounds relative to the input image.
   const TrimResult({
     required this.trimmedPixels,
     required this.trimRect,

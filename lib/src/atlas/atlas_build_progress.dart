@@ -21,7 +21,6 @@ enum AtlasBuildPhase {
 /// [progress] is a fraction for this phase only. Wait for stream completion
 /// before retrieving the atlas.
 class AtlasBuildProgress {
-  /// Records one progress update in the current [phase].
   const AtlasBuildProgress({
     required this.phase,
     required this.current,
@@ -29,7 +28,6 @@ class AtlasBuildProgress {
     this.message,
   });
 
-  /// The operation currently in progress.
   final AtlasBuildPhase phase;
 
   /// Number of units completed in this phase.

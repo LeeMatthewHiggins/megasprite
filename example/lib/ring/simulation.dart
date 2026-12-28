@@ -69,8 +69,7 @@ class Boulder extends ecs.Component {
   double get _mass => math.max(.12, rock.mass / 2300);
   double get _inertia => math.max(1, .5 * _mass * radius * radius);
 
-  // Share a rim across all instances of an immutable stack. A fresh cut
-  // produces new keys and exposes new edges, including the sides of holes.
+  // Cuts produce new cache keys, including new rims around holes.
   static final _rims = Expando<List<Offset>>();
   List<Offset> get _rim => _rims[rock] ??= [
         for (var y = 0; y < rock.side; y++)
@@ -170,8 +169,7 @@ class AsteroidBelt extends Iterable<Boulder>
   final ecs.EntityView _view;
   final ecs.ComponentColumn<Boulder> _column;
 
-  // Rebuild only on membership changes. All readers see the same mutable
-  // components as the systems, and indexed access stays constant time.
+  // Only membership changes invalidate the index. Components stay live.
   List<Boulder>? _cache;
   List<Boulder> get _bodies => _cache ??= [
         for (final id in _view) _column[id]!,
@@ -281,8 +279,6 @@ class RingFlight {
       rocks.add(b);
     }
 
-    // A flight corridor and a target inside the initial sight line, even
-    // on a phone. Beyond these rocks the belt loops back on itself.
     for (final (i, x, y) in const [
       (0, 202, -86),
       (2, -214, 103),
@@ -394,8 +390,7 @@ class RingFlight {
     while (_carry + 1e-10 >= step) {
       _carry -= step;
       time += step;
-      // Physics uses an exact 1/120. Keep Dentity's integer clock within
-      // one microsecond of it by distributing the remainder over three ticks.
+      // Distribute fractional microseconds across three ticks to track 120 Hz.
       world.process(
         delta: world.frameCount % 3 == 1
             ? const Duration(microseconds: 8334)
@@ -403,8 +398,7 @@ class RingFlight {
       );
       final strike = _cutter.strike;
       if (strike != null) {
-        // The parent is gone. Commit all pieces before the atlas owner
-        // snapshots the scene, even during multi-step catch-up frames.
+        // Commit every fragment before the renderer snapshots a catch-up frame.
         world.flushEntityQueues();
       }
       final impact = _contacts.impact;
@@ -436,8 +430,6 @@ class _Propulsion extends ecs.EntitySystem {
           ? Offset.zero
           : ship.velocity * (1 - 310 * step / speed);
     } else if (ship.thrust) {
-      // The governor cuts forward thrust at cruise speed. Reverse thrust
-      // still works, and there is no artificial drag when coasting.
       if (_dot(ship.forward, ship.velocity) < 430) {
         ship.velocity += ship.forward * (205 * step);
       }
@@ -495,8 +487,7 @@ class _Contacts extends ecs.System {
     }
   }
 
-  // Sweep along X without reordering the drawing list. Circle overlap only
-  // nominates pairs, since the bounds of two new halves often overlap.
+  // Keep draw order intact. Newly split halves can overlap bounds.
   void _rockContacts() {
     _sweep
       ..clear()
@@ -565,7 +556,6 @@ class _Contacts extends ecs.System {
     a.position += correction * invA;
     b.position -= correction * invB;
     if (closing >= 0) return;
-    // Frictionless contact with partial restitution and disk inertia.
     final impulse = -1.5 *
         closing /
         (invA +
@@ -580,9 +570,7 @@ class _Contacts extends ecs.System {
       ..spin -= leverB * impulse / b._inertia;
   }
 
-  // Three overlapping circles follow the hull, cockpit and engine pods.
-  // The nearest occupied grid cell supplies a contact normal even on a
-  // concave cut face. Apply an impulse at the contact, not at the centre.
+  // For concave cuts apply the impulse at the nearest solid cell.
   void _resolveContact(MiningTug ship, Boulder b) {
     for (final (anchor, radius) in const [
       (Offset(22, 0), 26.0),
@@ -677,8 +665,7 @@ class _Cutter extends ecs.System {
       final ray = rotate(dir, -b.angle);
       final limit = math.min(nearest, along + r) / cellSize;
       var t = math.max<double>(0, (along - r) / cellSize);
-      // Step exactly to the next grid crossing. Empty channels transmit
-      // the beam without relying on a collider for the unsplit parent.
+      // Step to grid crossings so empty cut channels transmit the beam.
       while (t <= limit) {
         final p = origin + ray * t;
         if (b.solid(p)) {
@@ -713,7 +700,6 @@ class _Cutter extends ecs.System {
       var drift = parent.velocity + Offset(-arm.dy, arm.dx) * parent.spin;
       var spin = parent.spin;
       if (cut.pieces.length > 1) {
-        // The two sides get opposing kicks. Small chips leave faster.
         final n = Offset(-dir.dy, dir.dx);
         final side = _dot(centre - contact, n).sign;
         final fraction = piece.mass / parent.rock.mass;

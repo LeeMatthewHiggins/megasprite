@@ -116,7 +116,6 @@ Future<void> _measureDraw(Map<int, LightVolume> volumes, int pass) async {
       final data = await _render(volumes[config.baked]!, scene, view, timer);
       if (tick >= 0) times[config]!.add(timer.elapsedMicroseconds);
 
-      // Reject a blank scene or a silently ignored lighting setting.
       var pixels = 0;
       var light = 0;
       for (var j = 0; j < data.lengthInBytes; j += 4) {

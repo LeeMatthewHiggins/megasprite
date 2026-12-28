@@ -1,21 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:mason_logger/mason_logger.dart';
 import 'package:megasprite/megasprite_atlas.dart';
+import 'package:megasprite_cli/src/cli_failure.dart';
 import 'package:path/path.dart' as p;
 
-/// {@template create_command}
-/// `megasprite create`
-///
-/// Builds a sprite atlas from a directory of images and/or a sprite sheet,
-/// using the same pipeline as the atlas creator UI.
-/// {@endtemplate}
 class CreateCommand extends Command<int> {
-  /// {@macro create_command}
   CreateCommand({required Logger logger}) : _logger = logger {
     argParser
       ..addOption(
@@ -140,7 +133,7 @@ class CreateCommand extends Command<int> {
       )
       ..addFlag(
         'json',
-        help: 'Print a machine readable JSON summary on success.',
+        help: 'Print one JSON result or a JSON error on stderr.',
         negatable: false,
       );
   }
@@ -152,6 +145,9 @@ class CreateCommand extends Command<int> {
 
   @override
   String get name => 'create';
+
+  @override
+  bool get takesArguments => false;
 
   final Logger _logger;
 
@@ -199,22 +195,62 @@ class CreateCommand extends Command<int> {
   @override
   Future<int> run() async {
     final results = argResults!;
-    final json = results['json'] == true;
+    final paths = _validatePaths(results);
+    final pipeline = _pipeline(results);
+    final (sprites, animations) = _loadInputs(results);
+    final json = results.flag('json');
+    final progress = json
+        ? null
+        : _logger.progress('Building atlas from ${sprites.length} sprites');
 
-    final inputPath =
-        results.wasParsed('input') ? results['input'] as String : null;
-    final sheetPath = results.wasParsed('sprite-sheet')
-        ? results['sprite-sheet'] as String
-        : null;
-
-    if (inputPath == null && sheetPath == null) {
-      usageException('Provide at least one of "--input" or "--sprite-sheet".');
+    final AtlasBuildData data;
+    try {
+      final built = await pipeline.build(
+        sprites,
+        onProgress: progress == null
+            ? null
+            : (update) => progress.update(
+                  '${update.phaseLabel} ${update.current}/${update.total}',
+                ),
+      );
+      data = built.copyWith(animations: animations);
+    } on MegaSpriteException catch (e) {
+      if (progress == null) throw CliFailure(ExitCode.software, e.message);
+      progress.fail(e.message);
+      return ExitCode.software.code;
     }
 
-    final sizePreset = _sizePresets[results['max-size']]!;
-    final format = _formats[results['format']]!;
-    final algorithm = _algorithms[results['algorithm']]!;
-    final baseName = results['base-name'] as String;
+    progress?.complete(
+      'Packed ${data.uniqueSpriteCount} unique sprites onto '
+      '${data.pages.length} page(s)',
+    );
+
+    final layout = data.toLayout();
+    final outputs = _writeOutputs(
+      outputPath: paths.outputPath,
+      baseName: paths.baseName,
+      format: _formats[results['format']]!,
+      data: data,
+      layout: layout,
+    );
+    _logSummary(data, layout, outputs, json: json);
+    return ExitCode.success.code;
+  }
+
+  ({String outputPath, String baseName}) _validatePaths(ArgResults results) {
+    final outputPath = _requiredOption(results, 'output');
+    if (outputPath.trim().isEmpty) usageException('--output cannot be empty.');
+    if (!results.wasParsed('input') && !results.wasParsed('sprite-sheet')) {
+      usageException('Provide at least one of "--input" or "--sprite-sheet".');
+    }
+    final baseName = results.option('base-name')!;
+    if (baseName.trim().isEmpty || baseName.contains(RegExp(r'[/\\]'))) {
+      usageException('Use a file name without directories for --base-name.');
+    }
+    return (outputPath: outputPath, baseName: baseName);
+  }
+
+  AtlasPipeline _pipeline(ArgResults results) {
     final padding = _intOption(
       results,
       'padding',
@@ -234,193 +270,123 @@ class CreateCommand extends Command<int> {
       max: _maxScalePercent,
     );
 
-    final sprites = <SourceSprite>[];
-    final identifiers = <String>{};
-
-    if (inputPath != null) {
-      final inputDir = Directory(inputPath);
-      if (!inputDir.existsSync()) {
-        usageException('Input directory not found: ${inputDir.path}');
-      }
-
-      final collected = _collectSprites(
-        inputDir,
-        keepExtensions: results['keep-extensions'] == true,
-      );
-      sprites.addAll(collected);
-      identifiers.addAll(collected.map((sprite) => sprite.identifier));
-    }
-
-    String? sheetAnimationName;
-    var sheetSprites = const <SourceSprite>[];
-
-    if (sheetPath != null) {
-      final sheetFile = File(sheetPath);
-      if (!sheetFile.existsSync()) {
-        usageException('Sprite sheet not found: $sheetPath');
-      }
-
-      final columns = _requiredPositiveIntOption(
-        results,
-        'sheet-columns',
-        flagContext: '--sprite-sheet',
-      );
-      final rows = _requiredPositiveIntOption(
-        results,
-        'sheet-rows',
-        flagContext: '--sprite-sheet',
-      );
-      final sheetName = (results['sheet-name'] as String?) ??
-          p.basenameWithoutExtension(sheetFile.path);
-
-      final SlicedSpriteSheet sliced;
-      try {
-        sliced = SpriteSheetSlicer.slice(
-          bytes: sheetFile.readAsBytesSync(),
-          baseIdentifier: sheetName,
-          columns: columns,
-          rows: rows,
-          skipEmpty: results['sheet-skip-empty'] == true,
-        );
-      } on AtlasBuildException catch (e) {
-        _logger.err(e.message);
-        return ExitCode.data.code;
-      }
-
-      if (sliced.sprites.isEmpty) {
-        _logger.err(
-          'All cells of the sprite sheet are empty; nothing to import.',
-        );
-        return ExitCode.data.code;
-      }
-
-      for (final sprite in sliced.sprites) {
-        if (!identifiers.add(sprite.identifier)) {
-          usageException(
-            'Sprite identifier "${sprite.identifier}" from the sprite '
-            'sheet collides with an existing sprite. Pass --sheet-name to '
-            "change the sheet's prefix.",
-          );
-        }
-      }
-
-      sprites.addAll(sliced.sprites);
-      sheetSprites = sliced.sprites;
-
-      if (!json) {
-        _logger.info(
-          'Sliced sprite sheet "$sheetName" into ${sliced.sprites.length} '
-          'sprites (${sliced.cellWidth}x${sliced.cellHeight} each, '
-          '${sliced.skippedEmptyCount} empty cells skipped)',
-        );
-      }
-
-      if (results['sheet-animation'] == true) {
-        // The sheet name is also the sprite identifier prefix (which may
-        // include folders, e.g. "hero/walk"); the animation name itself
-        // drops those, matching the atlas creator UI's convention.
-        sheetAnimationName = sheetName.split('/').last;
-      }
-    }
-
-    if (sprites.isEmpty) {
-      _logger.err('No images found.');
-      return ExitCode.noInput.code;
-    }
-
-    final List<AnimationDescriptor> animations;
-    try {
-      animations = [
-        ..._loadAnimations(
-          results['animations'] as String?,
-          sprites.map((sprite) => sprite.identifier),
-        ),
-      ];
-    } on FormatException catch (e) {
-      _logger.err(e.message);
-      return ExitCode.data.code;
-    }
-
-    if (sheetAnimationName != null) {
-      final fps = _doubleOption(
-        results,
-        'sheet-fps',
-        min: _minSheetFps,
-        max: _maxSheetFps,
-      );
-      final loopMode = _loopModes[results['sheet-loop']]!;
-
-      animations.add(
-        AnimationDescriptor(
-          name: _uniqueAnimationName(sheetAnimationName, animations),
-          frames: [
-            for (final sprite in sheetSprites)
-              AnimationFrameDescriptor(spriteIdentifier: sprite.identifier),
-          ],
-          defaultFrameRate: fps,
-          loopMode: loopMode,
-        ),
-      );
-    }
-
-    final pipeline = AtlasPipeline(
-      sizePreset: sizePreset,
+    return AtlasPipeline(
+      sizePreset: _sizePresets[results['max-size']]!,
       padding: padding,
-      allowRotation: results['rotation'] == true,
+      allowRotation: results.flag('rotation'),
       trimTolerance: trimTolerance,
-      packingAlgorithm: algorithm,
+      packingAlgorithm: _algorithms[results['algorithm']]!,
       scalePercent: scalePercent.toDouble(),
     );
+  }
 
-    final progress = json
+  (List<SourceSprite>, List<AnimationDescriptor>) _loadInputs(
+    ArgResults results,
+  ) {
+    final inputPath = results.option('input');
+    final sprites = inputPath == null
+        ? <SourceSprite>[]
+        : _collectSprites(
+            Directory(inputPath),
+            keepExtensions: results.flag('keep-extensions'),
+          );
+    final sheetPath = results.option('sprite-sheet');
+    final sheet = sheetPath == null
         ? null
-        : _logger.progress('Building atlas from ${sprites.length} sprites');
-
-    final AtlasBuildData data;
-    try {
-      final built = await pipeline.build(
-        sprites,
-        onProgress: progress == null
-            ? null
-            : (update) => progress.update(
-                  '${update.phaseLabel} ${update.current}/${update.total}',
-                ),
-      );
-      data = built.copyWith(animations: animations);
-    } on MegaSpriteException catch (e) {
-      if (progress == null) {
-        _logger.err(e.message);
-      } else {
-        progress.fail(e.message);
-      }
-      return ExitCode.software.code;
+        : _loadSheet(results, File(sheetPath), sprites);
+    if (sheet != null) sprites.addAll(sheet.sprites);
+    if (sprites.isEmpty) {
+      throw const CliFailure(ExitCode.noInput, 'No images found.');
     }
 
-    progress?.complete(
-      'Packed ${data.uniqueSpriteCount} unique sprites onto '
-      '${data.pages.length} page(s)',
+    final animations = _loadAnimations(
+      results.option('animations'),
+      sprites.map((sprite) => sprite.identifier),
     );
+    if (sheet != null && results.flag('sheet-animation')) {
+      // Sprite IDs retain the folder prefix. The editor names clips by leaf.
+      final name = _uniqueAnimationName(sheet.name.split('/').last, animations);
+      animations.add(
+        AnimationDescriptor(
+          name: name,
+          frames: [
+            for (final sprite in sheet.sprites)
+              AnimationFrameDescriptor(spriteIdentifier: sprite.identifier),
+          ],
+          defaultFrameRate: _doubleOption(
+            results,
+            'sheet-fps',
+            min: _minSheetFps,
+            max: _maxSheetFps,
+          ),
+          loopMode: _loopModes[results['sheet-loop']]!,
+        ),
+      );
+    }
+    return (sprites, animations);
+  }
 
-    final layout = data.toLayout();
-    final serializer = AtlasSerializer.create(format);
-    final metadata = serializer.serialize(layout, '${baseName}_');
-    final pageImages = [
-      for (final page in data.pages)
-        SpriteImageCodec.encodePng(page.pixels, page.width, page.height),
-    ];
-
-    final outputs = _writeOutputs(
-      outputPath: _requiredOption(results, 'output'),
-      baseName: baseName,
-      format: format,
-      metadata: metadata,
-      metadataExtension: serializer.fileExtension,
-      pageImages: pageImages,
+  ({String name, List<SourceSprite> sprites}) _loadSheet(
+    ArgResults results,
+    File sheetFile,
+    List<SourceSprite> existing,
+  ) {
+    if (!sheetFile.existsSync()) {
+      usageException('Sprite sheet not found: ${sheetFile.path}');
+    }
+    final columns = _requiredPositiveIntOption(
+      results,
+      'sheet-columns',
+      flagContext: '--sprite-sheet',
     );
+    final rows = _requiredPositiveIntOption(
+      results,
+      'sheet-rows',
+      flagContext: '--sprite-sheet',
+    );
+    final sheetName = results.option('sheet-name') ??
+        p.basenameWithoutExtension(sheetFile.path);
 
-    _logSummary(data, layout, outputs, json: json);
+    final SlicedSpriteSheet sliced;
+    try {
+      sliced = SpriteSheetSlicer.slice(
+        bytes: sheetFile.readAsBytesSync(),
+        baseIdentifier: sheetName,
+        columns: columns,
+        rows: rows,
+        skipEmpty: results.flag('sheet-skip-empty'),
+      );
+    } on AtlasBuildException catch (e) {
+      throw CliFailure(ExitCode.data, e.message);
+    }
 
-    return ExitCode.success.code;
+    if (sliced.sprites.isEmpty) {
+      throw const CliFailure(
+        ExitCode.data,
+        'All cells of the sprite sheet are empty.',
+      );
+    }
+
+    final identifiers = existing.map((sprite) => sprite.identifier).toSet();
+    for (final sprite in sliced.sprites) {
+      if (!identifiers.add(sprite.identifier)) {
+        usageException(
+          'Sprite identifier "${sprite.identifier}" from the sprite '
+          'sheet collides with an existing sprite. Pass --sheet-name to '
+          "change the sheet's prefix.",
+        );
+      }
+    }
+
+    if (!results.flag('json')) {
+      _logger.info(
+        'Sliced sprite sheet "$sheetName" into ${sliced.sprites.length} '
+        'sprites (${sliced.cellWidth}x${sliced.cellHeight} each, '
+        '${sliced.skippedEmptyCount} empty cells skipped)',
+      );
+    }
+
+    return (name: sheetName, sprites: sliced.sprites);
   }
 
   String _requiredOption(ArgResults results, String option) {
@@ -493,6 +459,9 @@ class CreateCommand extends Command<int> {
     Directory inputDir, {
     required bool keepExtensions,
   }) {
+    if (!inputDir.existsSync()) {
+      usageException('Input directory not found: ${inputDir.path}');
+    }
     final files = inputDir
         .listSync(recursive: true, followLinks: false)
         .whereType<File>()
@@ -546,29 +515,42 @@ class CreateCommand extends Command<int> {
     String? manifestPath,
     Iterable<String> spriteIdentifiers,
   ) {
-    if (manifestPath == null) return const [];
+    if (manifestPath == null) return [];
 
     final file = File(manifestPath);
     if (!file.existsSync()) {
       usageException('Animation manifest not found: $manifestPath');
     }
 
-    return AnimationManifest.parse(
-      file.readAsStringSync(),
-      availableSpriteIdentifiers: spriteIdentifiers,
-    );
+    try {
+      return List.of(
+        AnimationManifest.parse(
+          file.readAsStringSync(),
+          availableSpriteIdentifiers: spriteIdentifiers,
+        ),
+      );
+    } on FormatException catch (e) {
+      throw CliFailure(ExitCode.data, e.message);
+    }
   }
 
   List<String> _writeOutputs({
     required String outputPath,
     required String baseName,
     required SerializerFormat format,
-    required String metadata,
-    required String metadataExtension,
-    required List<Uint8List> pageImages,
+    required AtlasBuildData data,
+    required AtlasLayout layout,
   }) {
+    final serializer = AtlasSerializer.create(format);
+    final metadata = serializer.serialize(layout, '${baseName}_');
+    final pageImages = [
+      for (final page in data.pages)
+        SpriteImageCodec.encodePng(page.pixels, page.width, page.height),
+    ];
+
+    final metadataExtension = serializer.fileExtension;
     if (outputPath.toLowerCase().endsWith('.zip')) {
-      if (format == SerializerFormat.yaml) {
+      if (format == SerializerFormat.yaml && !argResults!.flag('json')) {
         _logger.warn(
           'YAML descriptors inside zips cannot be loaded by ZipAtlasLoader; '
           'prefer a JSON format.',

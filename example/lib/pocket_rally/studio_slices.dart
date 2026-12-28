@@ -3,8 +3,6 @@ part of 'props.dart';
 class _Studio extends _Illustration {
   _Studio(super.c);
 
-  // An annulus, including the inner wall. The bore remains transparent at
-  // every height, even when the roll is viewed from an oblique angle.
   void _ring(double outer, double inner, Paint paint) {
     c.drawPath(
       Path()
@@ -19,7 +17,6 @@ class _Studio extends _Illustration {
     const colours = [0x14bda8, 0xf04435, 0xffb60a, 0x357ae5];
     const dark = [0x006668, 0x981c39, 0xb55716, 0x1f3584];
     const light = [0x61ebce, 0xff8172, 0xffde58, 0x79bffc];
-    // Four hexagonal shafts with round metal ferrules and conical points.
     final half = const [6.5, 9.0, 11.5, 11.5, 9.0, 6.5][z];
     final metal = const [6.0, 10.0, 12.0, 12.0, 10.0, 6.0][z];
     final tip = const [63.0, 76.0, 93.0, 93.0, 76.0, 63.0][z];
@@ -86,7 +83,6 @@ class _Studio extends _Illustration {
   }
 
   void eraser(int z) {
-    // The paper sleeve extends one slice beyond each rubber face.
     final inset = z == 1 || z == 8
         ? 5.0
         : z == 2 || z == 7
@@ -165,7 +161,6 @@ class _Studio extends _Illustration {
                 : [0xffad78, 0xfc3835, 0x9d1537],
       );
       if (label) {
-        // A printed blue lozenge wrapping the front of the tin.
         final sweep = z == 6 || z == 15 ? .54 : .7;
         _arc(r - 3, 1.37 - sweep / 2, sweep, 0x164a87, 6);
         if (z == 9 || z == 12) _arc(r - 3, 1.17, .4, _white, 6);
@@ -181,7 +176,6 @@ class _Studio extends _Illustration {
         _arc(17, -.1, 1.2, 0x97055ea6, 4);
       }
     } else {
-      // Open neck. The liquid sits six layers below the rolled metal lip.
       _ring(r, 69, _shade([0xffefc9, 0xe79959, 0x973c32], r));
       _ring(74, 69, _ink(z == 27 ? 0xc99375 : 0x084690));
       if (z == 27) {
@@ -191,7 +185,6 @@ class _Studio extends _Illustration {
       }
     }
 
-    // Two streams of paint cross the lip and follow the jar's shoulders.
     for (final (a, bottom, width) in [(1.75, 8, 9.0), (1.33, 17, 6.0)]) {
       if (z < bottom) continue;
       final w = width *
@@ -245,8 +238,6 @@ class _Studio extends _Illustration {
         _arc(79, .19, 1.76, 0x7afef4bd, 4);
       }
     });
-    // A loose leaf unrolls along the tangent. Its torn edge changes length
-    // across the width, so the teeth are visible down the side of the roll.
     final edge = z.isEven ? 96.0 : 101.0;
     final flap = Path()
       ..moveTo(31, -76)
@@ -262,8 +253,6 @@ class _Studio extends _Illustration {
     if (z < 12) {
       final inset = z == 0 || z == 11 ? 4.0 : 0.0;
       c.save();
-      // Both pencil sockets taper from left to right. At the upper edge
-      // they open as shaving slots beneath the blades.
       for (final y in [-26.0, 26.0]) {
         final half = z < 2
             ? 0.0
@@ -349,7 +338,6 @@ class _Studio extends _Illustration {
       ..lineTo(-19, -37)
       ..cubicTo(-19, -73, 22, -73, 22, -37)
       ..lineTo(22, 16);
-    // Each bent wire rests on the crossings of the wires below it.
     final (x, y, a, color) = const [
       (-30.0, -12.0, -.17, 0x1465c4),
       (21.0, -10.0, .83, 0xffbd14),

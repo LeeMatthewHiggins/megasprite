@@ -33,8 +33,7 @@ class _Chunk {
   final int side;
   final Offset pivot;
 
-  // Crop fragments around their surviving columns. Physics stays in the
-  // untrimmed parent grid so repeated cuts never change the sampling frame.
+  // Crop for drawing only. Cuts must keep sampling the original physics grid.
   static Future<_Chunk> load(Rock rock) async {
     var left = rock.side;
     var top = rock.side;

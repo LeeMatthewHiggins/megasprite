@@ -2,6 +2,10 @@
 
 Pack sprites, preview animations and export atlas pages from this Flutter desktop and web app. It uses the same packing and sprite sheet code as the [command-line tool](../megasprite_cli/README.md).
 
+[Open Atlas Creator in the browser](https://leematthewhiggins.github.io/megasprite/atlas-creator/)
+
+![Atlas Creator with six local images packed on a page](../../doc/atlas-creator.png)
+
 ## Run the editor
 
 From this directory, use Flutter 3.27 or newer.

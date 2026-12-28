@@ -39,8 +39,7 @@ void drawMiner(Canvas canvas, int z) {
   canvas.restore();
 }
 
-// Each half uses longitudinal station x and distance from the keel y.
-// The far edge of each section is stepped by the non-antialiased rasterizer.
+// Mirror each longitudinal section using distance from the keel as y.
 class _Miner {
   _Miner(this.canvas, this.z);
 
@@ -93,7 +92,6 @@ class _Miner {
       block(_steel, 27, 28, 2, 5);
       block(_iron, 23, 29, 2, 5);
     }
-    // Swept winglets carry contrasting port and starboard lights.
     panel(_ink, [9, 37, 17, 32, 35, 32, 26, 39, 9, 39]);
     if (z >= 5) {
       panel(lit ? _orange : _red, [11, 37, 18, 33, 32, 33, 25, 38, 11, 38]);
@@ -106,7 +104,6 @@ class _Miner {
 
   void _engine({required bool lit}) {
     final dz = (z - 7).abs();
-    // Flared ion bell, coolant collar and exposed dark ribs.
     if (dz <= 5) {
       final r = 6 - (dz * dz ~/ 9);
       block(dz <= 3 ? _ink : _iron, 4, 18 - r, 13, r * 2 + 2);
@@ -129,7 +126,6 @@ class _Miner {
     final hi = z >= 11;
     final enamel = hi ? (lit ? _orange : _red) : _oxide;
     final plate = hi ? (lit ? _ivory : _shell) : _steel;
-    // Orange housings with white maintenance bands and a split end cap.
     block(enamel, 16, a, 10, 2 * r);
     block(plate, 18, a, 3, 2 * r);
     block(_iron, 27, a + 1, 2, 2 * r - 2);
@@ -166,7 +162,6 @@ class _Miner {
   }
 
   void _cutter({required bool lit}) {
-    // A narrow emitter between a pair of articulated heat shields.
     if (z >= 5 && z <= 10) {
       block(_ink, 70, 0, 22, 4);
       block(_steel, 72, 0, 17, 3);
@@ -206,7 +201,6 @@ class _Miner {
     final top = lit ? _white : _shell;
     panel(top, [20, 0, 20, 4, 30, 9, 53, 9, 72, 4, 73, 0]);
     panel(_ink, [20, 0, 20, 4, 30, 7, 33, 6, 33, 0]);
-    // Recessed radiator with a glowing power cell at the tail.
     block(_iron, 22, 0, 9, 4);
     for (var x = 23; x <= 30; x += 3) {
       block(_ink, x, 0, 2, 4);
@@ -219,7 +213,6 @@ class _Miner {
     block(_iron, 45, 4, 1, 1);
     block(_iron, 68, 0, 2, 4);
     block(_orange, 70, 0, 3, 3);
-    // Hull number 07, with a little more room below the baseline.
     block(_indigo, 39, 0, 3, 3);
     block(top, 40, 0, 1, 2);
     if (lit) {
@@ -232,7 +225,6 @@ class _Miner {
   }
 
   void _bridge({required bool lit}) {
-    // The canopy rises above the shoulders, with a raked front windscreen.
     final h = z - 10;
     final x = 46 + h ~/ 2;
     final end = 72 - h;

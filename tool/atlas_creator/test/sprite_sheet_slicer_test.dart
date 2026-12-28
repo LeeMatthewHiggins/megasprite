@@ -4,9 +4,6 @@ import 'package:atlas_creator/services/sprite_sheet_slicer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-/// Builds a sheet where every cell is filled with a unique red value of
-/// `10 * (row * columns + column) + 10`, except cells listed in
-/// [emptyCells], which stay fully transparent.
 Uint8List _sheet({
   required int columns,
   required int rows,

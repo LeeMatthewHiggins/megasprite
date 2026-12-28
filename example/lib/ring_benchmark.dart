@@ -1,5 +1,3 @@
-// Native release entry point. Run bash tool/run_ring_benchmark.sh in example/.
-// Use the same live timing and frame-number checks as pan_benchmark.dart.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -193,8 +191,7 @@ class _Trial extends CustomPainter {
     }
   }
 
-  // Hold the initial pose during warmup. Replay the same physics and input
-  // on every scored tick even when the previous paint missed its deadline.
+  // Hold the initial pose through warmup. Late frames never skip inputs.
   void vsync() {
     if (done.isCompleted) return;
     _step++;
@@ -243,8 +240,7 @@ class _Trial extends CustomPainter {
         _drawn += stats.drawn;
         _lit += stats.lit;
         _submittedCentres += stats.centres;
-        // Independently count centres. Bounding-box culling also submits
-        // partially clipped sprites, so draw calls alone overstate density.
+        // Counting draws would include rocks with offscreen centres.
         var centres = 0;
         final flight = scene.flight;
         for (final body in flight.rocks) {
@@ -261,8 +257,6 @@ class _Trial extends CustomPainter {
         if (_frames.length == samples) done.complete();
       }
       _lastUs = now;
-      // Experimental scheduling from the pan benchmark. Start next tick's
-      // uploads after paint, with no waits and no extra simulation steps.
       if (prepare && _step >= warmup && !done.isCompleted) {
         binding.addPostFrameCallback((_) => _advance());
       }

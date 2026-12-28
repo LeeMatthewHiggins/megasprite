@@ -6,8 +6,7 @@ import 'package:megasprite_example/pocket_rally/course.dart';
 import 'package:megasprite_example/pocket_rally/props.dart';
 import 'package:megasprite_example/pocket_rally/race.dart';
 
-// Keep enough resolution for the 400-unit plate in the starting camera.
-// Each kind is baked once, even if it appears several times on the table.
+// The starting camera must resolve a 400-unit plate.
 const _tile = 280;
 const _radius = 128.0;
 const _step = _radius / 25;
@@ -129,8 +128,7 @@ class PropStacks {
       return;
     }
 
-    // Only allocate a compositing layer for a tint or a nearby headlight.
-    // Source-atop keeps the light off transparent parts of the stack.
+    // Source-atop keeps light off transparent parts of the stack.
     final isolated = night ||
         race.cars.any(
           (car) => (car.position - prop.center).distance < prop.radius + 270,

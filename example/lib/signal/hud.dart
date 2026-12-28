@@ -474,8 +474,6 @@ extension _Controls on _SignalIsleState {
   }
 }
 
-// Pixel portraits in squad order. The scarf and helmet stripe stay visible
-// even when the control strip shrinks to fit a portrait phone.
 class _Portrait extends CustomPainter {
   _Portrait(this.slot);
   final int slot;
@@ -500,7 +498,6 @@ class _Portrait extends CustomPainter {
     for (final x in [4.0, 9.0]) {
       pixel(x, 7, 3, 1, 0x70eaff);
     }
-    // Helmet dome, central stripe and brim.
     const blue = 0x269cf5;
     pixel(3, 2, 10, 4, blue);
     pixel(5, 1, 6, 4, 0x57d4ff);

@@ -4,7 +4,6 @@
 /// A reference is one sprite in one cell.
 /// Coverage measures capacity loss before shading, regardless of occlusion.
 class SpriteCoverage {
-  /// Records the uncapped demand and retained entries for one generation.
   const SpriteCoverage({
     required this.invalidSprites,
     required this.offscreenSprites,
@@ -109,10 +108,8 @@ class SpriteMetrics {
   /// Height in texels, including the count row and the busiest cell's slots.
   final int positionTextureHeight;
 
-  /// Number of cells across the viewport.
   final int gridColumns;
 
-  /// Number of cells down the viewport.
   final int gridRows;
 
   /// Retained counts in row-major order. Painter snapshots are unmodifiable.

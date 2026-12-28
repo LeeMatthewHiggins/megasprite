@@ -27,9 +27,6 @@ Future<ui.Image> _solidImage(
   return image!;
 }
 
-/// Two sprites sharing the same 20x20 original bounding box, but trimmed
-/// to different sizes — exercising the "fit against the largest frame"
-/// behavior.
 Future<AtlasResult> _twoFrameResult(
   WidgetTester tester, {
   bool splitPages = false,
@@ -114,10 +111,6 @@ void main() {
     testWidgets(
         'fits differently trimmed frames to the same rendered footprint',
         (tester) async {
-      // walk_0 is trimmed to 8x8, walk_1 to 12x12 — very different real
-      // sizes. Fit independently to the same square viewport, both should
-      // render at the identical final size: the preview must not grow or
-      // shrink as playback moves between frames with different trims.
       final result = await _twoFrameResult(tester);
       final locations = result.toSpriteLocationMap();
       final spriteA = locations['walk_0']!.sprite;
@@ -163,12 +156,7 @@ void main() {
 
     testWidgets('does not draw a trimmed sprite past its declared bounds',
         (tester) async {
-      // walk_0 has a nonzero trim offset (6,6 within a 20x20 original).
-      // MegaSpriteAtlasPainter draws sprite.rect verbatim with no
-      // clipping, so if the destination rect still carried that trim
-      // offset (Sprite.copyWithPosition preserves it — correct for real
-      // gameplay, wrong for a flush preview), the sprite would be pushed
-      // past the bottom/right edge of its box into this red margin.
+      // A leaked trim offset moves the frame 75 px into the red margin.
       final result = await _twoFrameResult(tester);
       final sprite = result.toSpriteLocationMap()['walk_0']!.sprite;
       final boundaryKey = GlobalKey();
@@ -264,10 +252,6 @@ void main() {
         ],
       );
 
-      // 360x120 matches the panel's fixed preview strip height and a
-      // realistic minimum width; the sprites here (20x20 logical, trimmed
-      // smaller) are much bigger than this box relative to a real atlas,
-      // so fitting is actually exercised rather than a no-op.
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(

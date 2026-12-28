@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWasm;
 import 'package:flutter/material.dart';
 import 'package:megasprite/src/sprite.dart';
 import 'package:megasprite/src/sprite_atlas.dart';
@@ -114,19 +115,22 @@ class MegaSpriteAtlasPainter extends CustomPainter {
     }
 
     if (tIndex == 0) return;
-    canvas.drawRawAtlas(
-      _clonedImage!,
-      tIndex == _transforms.length
-          ? _transforms
-          : Float32List.sublistView(_transforms, 0, tIndex),
-      rIndex == _rects.length
-          ? _rects
-          : Float32List.sublistView(_rects, 0, rIndex),
-      null,
-      null,
-      null,
-      _paint,
-    );
+    // Skwasm copies both arrays onto its native stack. A single 2,048-sprite
+    // draw consumes 64 KiB before Skia starts. Keep each pair within 16 KiB.
+    final stride = kIsWasm ? 512 * 4 : tIndex;
+    for (var start = 0; start < tIndex; start += stride) {
+      final end = math.min(start + stride, tIndex);
+      final whole = start == 0 && end == _transforms.length;
+      canvas.drawRawAtlas(
+        _clonedImage!,
+        whole ? _transforms : Float32List.sublistView(_transforms, start, end),
+        whole ? _rects : Float32List.sublistView(_rects, start, end),
+        null,
+        null,
+        null,
+        _paint,
+      );
+    }
   }
 
   /// Releases the cloned image handle. The caller still owns [atlas].

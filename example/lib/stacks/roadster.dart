@@ -51,7 +51,6 @@ void drawRoadster(Canvas canvas, int z) {
   }
 
   if (z <= 21) {
-    // Cut wheel wells out of the body and wrap each in a flared arch.
     for (var x = 8; x < 88; x++) {
       final dx = x + 0.5 - (x < 48 ? 24 : 72);
       final dz = (z - 9) * 0.75;
@@ -86,7 +85,6 @@ void drawRoadster(Canvas canvas, int z) {
         }
       }
 
-      // Recessed five-spoke wheels with a polished rim and brass hubs.
       if (radius < 7.1) {
         band(x, x + 1, 13, 20, _ink);
         if (radius < 4.8) {
@@ -103,7 +101,6 @@ void drawRoadster(Canvas canvas, int z) {
   }
 
   if (z >= 5 && z <= 17) {
-    // Dark grille, inset headlamps, ruby tail lights and rear diffuser.
     if (z <= 12) {
       band(86, 88, 0, 8, z.isEven ? _ink : _slate);
       band(8, 10, 0, 12, _ink);
@@ -132,7 +129,6 @@ void drawRoadster(Canvas canvas, int z) {
       }
     }
 
-    // Door roundel and the number 7, drawn a horizontal row at a time.
     if (z >= 7) {
       final half = math.sqrt(31 - (z - 12) * (z - 12)).round();
       band(47 - half, 47 + half, 17, 18, _white);
@@ -146,7 +142,6 @@ void drawRoadster(Canvas canvas, int z) {
     if (z == 15) band(36, 40, 17, 18, _ink);
   }
 
-  // The windscreen and back glass slope inward across successive slices.
   if (z >= 18) {
     final h = z - 18;
     final back = 25 + (h * 0.84).round();
@@ -174,7 +169,6 @@ void drawRoadster(Canvas canvas, int z) {
     }
   }
 
-  // Support struts, blade and contrasting end plates of the rear spoiler.
   if (z >= 17 && z <= 22) band(12, 15, 10, 12, _ink);
   if (z == 22 || z == 23) {
     band(9, 15, 0, 18, z == 22 ? _ink : _gold);

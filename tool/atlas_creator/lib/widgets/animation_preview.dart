@@ -4,8 +4,6 @@ import 'package:atlas_creator/models/animation_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:megasprite/megasprite.dart';
 
-/// A small, fixed-size icon button used to pack several controls into the
-/// compact preview strip without exceeding its height.
 class _CompactIconButton extends StatelessWidget {
   const _CompactIconButton({
     required this.icon,
@@ -257,16 +255,7 @@ class _AnimationPreviewState extends State<AnimationPreview>
   }
 }
 
-/// Renders the current animation frame scaled to fill the available space.
-///
-/// Each frame is fit independently to the same viewport (preserving aspect
-/// ratio), rather than scaled relative to the other frames in the
-/// animation. Real sprite atlases trim per-frame transparent padding, so
-/// frame-to-frame trim rects legitimately differ in size; without
-/// independent fitting, the rendered sprite would visibly grow and shrink
-/// as playback moved between a tightly-trimmed frame and a loosely-trimmed
-/// one. Fitting each frame to fill the viewport keeps the preview visually
-/// locked instead.
+// Fit each trimmed frame separately to avoid changing size during playback.
 class FittedAnimationCanvas extends StatelessWidget {
   const FittedAnimationCanvas({
     required this.sprite,
@@ -328,10 +317,6 @@ class FittedAnimationCanvas extends StatelessWidget {
   }
 }
 
-/// Full-size view of an animation, opened via the preview's expand button.
-///
-/// Owns an independent controller so it can play on its own timeline
-/// without disturbing the compact preview it was opened from.
 class ExpandedAnimationPreviewDialog extends StatefulWidget {
   const ExpandedAnimationPreviewDialog({
     required this.animation,

@@ -1,7 +1,6 @@
 part of 'art.dart';
 
-// Keep the sources in the flight plane until a particular rock is drawn.
-// This avoids baking any ship position, angle or intensity into an atlas.
+// Keep sources in flight space until each rock supplies its own transform.
 class _Lighting {
   _Lighting(this._program);
 
@@ -13,8 +12,7 @@ class _Lighting {
   static const _impact = 2;
   static const _jets = 4;
   final FragmentProgram _program;
-  // CanvasKit defers reading uniforms until the frame is submitted. Even
-  // two instances of one model need distinct transforms in the same frame.
+  // CanvasKit defers uniform reads, so instances need distinct transforms.
   final _shaders = <FragmentShader>[];
   int _used = 0;
   final _paint = Paint()..isAntiAlias = false;
@@ -51,7 +49,6 @@ class _Lighting {
     _end = beam?.end ?? _start;
     _pulse = 1 + .06 * math.sin(flight.time * 64);
     _flame = 1 + .08 * math.sin(flight.time * 46);
-    // Centre each source in the bright part of its own exhaust plume.
     Offset jet(Offset nozzle) =>
         flight.position +
         rotate(nozzle * hullScale - const Offset(24, 0), flight.heading);
@@ -79,9 +76,7 @@ class _Lighting {
     }
   }
 
-  // Self-shadowing always uses the exact receiver. Also bind up to two
-  // neighbouring stacks whose bounds overlap the light paths. Prefer large
-  // nearby silhouettes over chips when a split produces many pieces.
+  // Bind the receiver and favour large casters for the two spare slots.
   (Boulder?, Boulder?) _casters(Boulder body, int mask) {
     Boulder? first;
     Boulder? second;

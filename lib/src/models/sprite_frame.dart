@@ -9,7 +9,6 @@ import 'package:megasprite/src/utils/pixel_utils.dart';
 /// For builder-created frames, the containing atlas page owns [trimmedImage].
 /// [pixelHash] is a lookup hint. Distinct images can have the same hash.
 class SpriteFrame {
-  /// Associates an upright crop with its source geometry and identifier.
   const SpriteFrame({
     required this.identifier,
     required this.trimmedImage,

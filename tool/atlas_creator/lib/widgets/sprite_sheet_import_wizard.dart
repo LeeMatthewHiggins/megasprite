@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
-/// The outcome of a completed sprite sheet import.
 class SpriteSheetImportResult {
   const SpriteSheetImportResult({
     required this.entries,
@@ -12,23 +11,13 @@ class SpriteSheetImportResult {
     required this.createAnimation,
   });
 
-  /// Sliced cell sprites in row-major order.
   final List<SpriteEntry> entries;
 
-  /// Suggested name for the animation built from the sheet.
   final String animationName;
 
-  /// Whether the caller should build an animation from [entries].
-  ///
-  /// A sprite sheet isn't always a sequence of animation frames — it might
-  /// just be a convenient way to import a batch of unrelated sprites — so
-  /// this is left to the user to decide.
   final bool createAnimation;
 }
 
-/// Wizard dialog that slices a dropped sprite sheet into grid cells.
-///
-/// Pops with a [SpriteSheetImportResult] on import, or null on cancel.
 class SpriteSheetImportWizard extends StatefulWidget {
   const SpriteSheetImportWizard({required this.entry, super.key});
 

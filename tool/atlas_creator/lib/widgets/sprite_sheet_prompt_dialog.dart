@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Asks whether a dropped image should be imported as a sprite sheet.
-///
-/// Resolves to true for a sprite sheet, false (or dismissal) for a normal
-/// single sprite.
 Future<bool> showSpriteSheetPrompt(
   BuildContext context,
   String fileName,

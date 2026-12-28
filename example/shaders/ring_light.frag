@@ -81,7 +81,6 @@ vec3 lamps(vec3 point, vec3 n) {
       tint = vec3(1.0,0.21,0.025);
       reach = uRange.x;
     } else if (i == 1) {
-      // Incandescent ejecta fan up above the lip of the cut.
       lamp = vec3(uBeam.zw,21.0);
       tint = vec3(1.0,0.27,0.035);
       reach = uRange.y;
@@ -116,7 +115,6 @@ void main() {
   vec3 ink = base * (0.72 + 0.28*surface.b*surface.b);
   if (dot(uPower,vec4(1.0)) > 0.0) {
     vec3 light = lamps(p,decodeNormal(surface.rg));
-    // A small neutral response keeps the dark mineral faces legible.
     vec3 response = light*(0.47+0.53*base);
     vec3 glow = 1.0-exp2(-response);
     float peak = max(glow.r,max(glow.g,glow.b));

@@ -1,18 +1,3 @@
-// Native benchmark entry point. Build once with
-// flutter build macos --release -t lib/light_benchmark.dart
-// Run the executable with CASES, WARMUP, SAMPLES, SIDE, STRESS and CUT in the
-// environment. --dart-define works too. SIDE is in physical display pixels.
-// Pair live:N with pbr-live:N for N long-range lamps. mixed:N and pbr-mixed:N
-// use one long-range lamp together with N moving, cached local lights.
-// analytic:N and traced:N use the polished floor preset with N live lamps.
-// analytic-cuts:N and traced-cuts:N keep both live lamps and edit the stack
-// under N moving local lights. N=0 isolates the geometry edits and uploads.
-// CASES=rebuild:6144,spatial:6144,split:6144 forces stress and starts intact.
-// CUT_PATTERN=small|medium|pillar and CUT_EVERY=60 control these trials.
-// WORKERS=4 applies only to split. The spatial case always runs serially.
-// Measured frame zero applies the first cut. With the defaults, SAMPLES=240
-// measures all four cuts and SAMPLES=480 includes the four undo operations.
-// CUT=true still selects the pre-cut starting scene for non-edit trials.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -28,8 +13,7 @@ import 'package:megasprite_example/ideas/stage.dart';
 
 const _budget = 1000000 / 120;
 const _defaultCases = 'live:1,live:4,baked:1024,full:64,uncached:64,tiled:64';
-// One visit to every cell of even the longest stress orbit, including the
-// edit tick. Later frames can reuse every newly traced footprint.
+// The longest orbit visits 24 cells before it can reuse a footprint.
 const _orbitTicks = 24;
 
 enum _EditMode { rebuild, spatial, split }
@@ -206,7 +190,6 @@ class _BenchmarkState extends State<_Benchmark>
   }
 }
 
-// Nearest-rank percentiles, aligned with Birdfeed's MegaSprite baseline.
 Map<String, int> _distribution(Iterable<int> data) {
   final values = data.toList()..sort();
   if (values.isEmpty) return {};
@@ -379,8 +362,7 @@ class _Run extends CustomPainter {
         final index = _tick - options.warmup;
         final edits = options.cutPattern.history(index ~/ options.cutEvery);
         if (editMode == _EditMode.rebuild) {
-          // The previous edit path replaced the volume and its entire cache.
-          // Include the old handles' disposal in the measured edit cost.
+          // Include disposal of the old volume in the rebuild cost.
           final old = volume;
           volume = await LightVolume.load(
             edits,
@@ -469,8 +451,7 @@ class _Run extends CustomPainter {
         painted.complete();
         return;
       }
-      // Start at most one upload, only after submitting the previous frame.
-      // Late updates hold the existing layer until a fresh tick is available.
+      // Submit before uploading so a late tick repeats the last complete frame.
       _tick++;
       _ready = false;
       binding.addPostFrameCallback((_) => unawaited(_prepare()));

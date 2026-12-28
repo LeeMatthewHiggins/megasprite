@@ -262,8 +262,7 @@ class TiledLights {
     }
   }
 
-  // All partitions share stable receiver IDs. Send only the exposed subset,
-  // in ascending ID order regardless of tile insertion or undo order.
+  // Sort by stable receiver ID so all workers agree after edits and undo.
   Uint16List _exposedIds() {
     final result = Uint16List(receivers);
     var i = 0;
@@ -339,9 +338,7 @@ class TiledLights {
       _apply(_active.removeLast().hits, -1);
       _changedLights++;
     }
-    // When the whole field moves, clearing the sums and combining the new
-    // footprints once avoids touching every old footprint. For typical
-    // staggered movement this test stops at the first stationary lamp.
+    // If every lamp moved, skip subtracting old footprints.
     final dense = adaptive && count >= 256 && _allMoved(lamps);
     if (dense) _sums.fillRange(0, _sums.length, 0);
     for (var i = 0; i < count; i++) {
@@ -354,8 +351,7 @@ class TiledLights {
         continue;
       }
       _changedLights++;
-      // A zero stamp proves no changed blocker or receiver could affect
-      // this source. A private retrace must never replace a shared entry.
+      // Only a zero stamp allows reuse of a shared entry.
       var next =
           (revision == 0 && base != null ? base[lamp] : null) ?? _cache[lamp];
       if (next != null && next.revision == revision) {
@@ -429,8 +425,7 @@ class TiledLights {
     }
   }
 
-  // Each pair holds (tile<<16 | receiver index, RGB). Only receivers with
-  // a nonzero contribution appear, so an occluded lamp costs no blending.
+  // Store only nonzero contributions as (tile << 16 | receiver, RGB).
   void _apply(Uint32List hits, int sign) {
     for (var i = 0; i < hits.length; i += 2) {
       final address = hits[i];
@@ -492,7 +487,6 @@ class TiledLights {
     for (var z = bottom; z <= top; z++) {
       final nearZ = _tileDistance(lamp.z, z);
       for (var y = back; y <= front; y++) {
-        // Clip the tile row to the influence sphere, including its edges.
         final nearY = _tileDistance(lamp.y, y);
         final yz = nearY * nearY + nearZ * nearZ;
         if (yz >= 100) continue;

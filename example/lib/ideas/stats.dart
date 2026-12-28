@@ -90,8 +90,7 @@ class _StageStatsState extends State<StageStats> {
     });
   }
 
-  // The engine can deliver timings in batches, or none on some backends.
-  // Store the latest batch mean without requesting another frame.
+  // Flutter may batch timings or omit them entirely on some backends.
   void _timings(List<FrameTiming> batch) {
     if (!widget.scene.playing || batch.isEmpty) return;
     var us = 0;

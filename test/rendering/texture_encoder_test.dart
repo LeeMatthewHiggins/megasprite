@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:megasprite/megasprite.dart';
 import 'package:megasprite/src/cell_binner.dart';
@@ -14,6 +15,8 @@ SpriteTextureEncoder _encoder() => SpriteTextureEncoder(
         trackCoverage: true,
       ),
     );
+
+Iterable<int> _rows(List<List<int>> rows) => rows.expand((row) => row);
 
 void main() {
   const source = Rect.fromLTWH(512, 1025, 400, 260);
@@ -38,55 +41,50 @@ void main() {
         sourceRect: const Rect.fromLTWH(255, 0, 8, 6),
       );
 
-    expect(encoder.encodeBatch(batch), [
-      1, 0, 0, 255, 1, 0, 0, 255, // Retained counts
-      130, 132, 0, 255, 132, 134, 255, 0, // Relative XY and atlas XY
-    ]);
+    expect(
+      encoder.encodeBatch(batch),
+      _rows([
+        [1, 0, 0, 255, 1, 0, 0, 255],
+        [130, 132, 0, 255, 132, 134, 255, if (kIsWeb) 255 else 0],
+        if (kIsWeb) [255, 0, 0, 255, 0, 0, 0, 255],
+      ]),
+    );
     final first = encoder.layout;
     expect(first.source, const Size(8, 6));
     expect(first.destination, const Size(2, 3));
 
-    // Mutating a buffer directly must still invalidate the layout.
     batch.sources[1] = const Rect.fromLTWH(256, 1024, 8, 6);
-    expect(encoder.encodeBatch(batch), [
-      1,
-      0,
-      0,
-      255,
-      1,
-      0,
-      0,
-      255,
-      130,
-      132,
-      2,
-      3,
-      132,
-      134,
-      2,
-      3,
-      0,
-      0,
-      255,
-      0,
-      0,
-      1,
-      0,
-      4,
-    ]);
+    expect(
+      encoder.encodeBatch(batch),
+      _rows([
+        [1, 0, 0, 255, 1, 0, 0, 255],
+        if (kIsWeb) ...[
+          [130, 132, 2, 255, 132, 134, 2, 255],
+          [0, 0, 255, 255, 0, 1, 0, 255],
+          [3, 0, 0, 255, 3, 4, 0, 255],
+        ] else ...[
+          [130, 132, 2, 3, 132, 134, 2, 3],
+          [0, 0, 255, 0, 0, 1, 0, 4],
+        ],
+      ]),
+    );
     expect(encoder.layout.slotRows, 2);
     expect(encoder.layout.destination, Size.zero);
     batch.rotations[1] = 1;
-    expect(encoder.encodeBatch(batch).sublist(24), [8, 0, 6, 0, 8, 32, 6, 0]);
+    const alpha = kIsWeb ? 255 : 0;
+    expect(
+      encoder.encodeBatch(batch).sublist(24, 32),
+      [8, 0, 6, alpha, 8, 32, 6, alpha],
+    );
     expect(encoder.layout.slotRows, 3);
     expect(first.slotRows, 1);
 
     batch.rotations[1] = 0;
     batch.sources[1] = batch.sources[0];
     batch.bounds[6] = 23;
-    expect(encoder.encodeBatch(batch).length, 24);
+    expect(encoder.encodeBatch(batch).length, kIsWeb ? 32 : 24);
     batch.bounds[6] = 22;
-    expect(encoder.encodeBatch(batch).length, 16);
+    expect(encoder.encodeBatch(batch).length, kIsWeb ? 24 : 16);
     expect(encoder.encode(const []).length, 8);
     expect(encoder.layout.slotRows, 3);
   });
@@ -144,12 +142,22 @@ void main() {
         rotated: true,
       ),
     ]);
-    expect(pixels, [
-      1, 0, 0, 255, 1, 0, 0, 255, // counts
-      143, 130, 3, 5, 127, 130, 3, 5, // cell-relative destinations
-      0, 2, 1, 4, 0, 2, 1, 4, // atlas origins
-      144, 33, 4, 1, 144, 33, 4, 1, // dimensions and rotation
-    ]);
+    expect(
+      pixels,
+      _rows([
+        [1, 0, 0, 255, 1, 0, 0, 255],
+        if (kIsWeb) ...[
+          [143, 130, 3, 255, 127, 130, 3, 255],
+          [0, 2, 1, 255, 0, 2, 1, 255],
+          [144, 33, 4, 255, 144, 33, 4, 255],
+          [5, 4, 1, 255, 5, 4, 1, 255],
+        ] else ...[
+          [143, 130, 3, 5, 127, 130, 3, 5],
+          [0, 2, 1, 4, 0, 2, 1, 4],
+          [144, 33, 4, 1, 144, 33, 4, 1],
+        ],
+      ]),
+    );
     expect(encoder.encode(const []), [0, 0, 0, 255, 0, 0, 0, 255]);
   });
 

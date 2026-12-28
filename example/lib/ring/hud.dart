@@ -61,7 +61,6 @@ void _pixelArt(Canvas c, List<String> rows, List<Color> palette, double pixel) {
   }
 }
 
-// Hand-lettered slanted title and ring insignia.
 void _title(Canvas c, Size size) {
   const glyphs = {
     'R': [30, 27, 27, 30, 28, 30, 27],

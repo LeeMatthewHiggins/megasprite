@@ -1,6 +1,5 @@
 /// Stored rectangle in page coordinates, plus optional trim metadata.
 class SpriteDescriptor {
-  /// Describes one frame as stored, with optional upright crop offsets.
   const SpriteDescriptor({
     required this.pageIndex,
     required this.x,

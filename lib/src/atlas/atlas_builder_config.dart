@@ -1,12 +1,9 @@
 /// Width and height of a square atlas page in pixels.
 enum AtlasSizePreset {
-  /// 512 × 512 pixels.
   size512(512, '512'),
 
-  /// 1,024 × 1,024 pixels.
   size1k(1024, '1K'),
 
-  /// 2,048 × 2,048 pixels.
   size2k(2048, '2K'),
 
   /// 4,096 × 4,096 pixels, the default page size.
@@ -54,7 +51,6 @@ class AtlasBuilderConfig {
   /// Suggested upper bound for padding controls, in pixels.
   static const int maxPadding = 16;
 
-  /// Whether sprites may be stored rotated by default.
   static const bool defaultAllowRotation = true;
 
   /// Default dimensions of each atlas page.

@@ -32,7 +32,6 @@ vec3 linearRGB(vec3 c) {
 }
 
 vec3 displayRGB(vec3 light) {
-  // Compress the linear HDR result once before sRGB encoding.
   vec3 c = max(light,vec3(0.0));
   c = clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14),0.0,1.0);
   return mix(12.92*c, 1.055*pow(c,vec3(1.0/2.4))-0.055, step(vec3(0.0031308),c));
@@ -73,8 +72,6 @@ vec3 environment(vec3 point, vec3 r, float rough) {
   floorLight *= smoothstep(0.0,0.12,down)*min(height,1.0);
   vec3 water = vec3(0.034,0.085,0.15) + vec3(0.25,0.17,0.08)*floorLight;
 
-  // A shaft of cool light breaks up the reflection around the fluted columns.
-  // Rough surfaces collect a wider range of directions with a softer peak.
   float shaft = dot(r,normalize(vec3(-0.72,0.60,-0.35)));
   float width = 0.04+0.29*blur;
   float d = width + 1.0-shaft;
@@ -118,7 +115,6 @@ vec3 radianceAt(vec3 point, vec2 uv, vec3 n, vec3 base, float ao, vec3 m,
   vec3 f = fresnel(f0,nv);
   vec3 indirect = (1.0-f)*diffuse;
   vec3 sky = vec3(0.16,0.24,0.42)*(0.68+0.32*n.z);
-  // Approximate microsurface masking separately from the directional blur.
   vec3 reflection = incoming*f/(1.0+rough*rough);
   // Incoming radiance already includes visibility along the specular ray.
   vec3 ambient = indirect*sky*ao + reflection;

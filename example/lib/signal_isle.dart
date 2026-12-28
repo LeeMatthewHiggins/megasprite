@@ -162,7 +162,6 @@ class _SignalIsleState extends State<SignalIsle>
     _frame.value++;
   }
 
-  // Rebuild the control strip only when its contents change.
   Object get _hudState => (
         _game.started,
         _game.elapsed.floor(),

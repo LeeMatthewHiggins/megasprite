@@ -1,5 +1,3 @@
-// Flutter release benchmark for continuous camera motion. Run from example/
-// via bash tool/run_pan_benchmark.sh. Never await a grid load during scoring.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

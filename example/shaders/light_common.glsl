@@ -65,7 +65,6 @@ vec3 localIrradiance(vec2 uv) {
   return 2.0 * texture(uLightMap,lightUV).rgb;
 }
 
-// Original Shadow play response, also used for a paused A/B comparison.
 vec4 classic(vec3 point, vec2 uv, vec3 normal, vec3 base, float ao) {
   float sky = 0.82 + 0.18*normal.z;
   vec3 ambient = vec3(0.43,0.57,0.89)*sky*ao;

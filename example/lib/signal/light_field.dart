@@ -76,16 +76,14 @@ final class LightField {
   /// Before the first update this contains just the stationary scenery.
   ui.Image get blockers => _frame ??= _compose(null);
 
-  // Store 255 - base while drawing. Component-wise maximum now gives the
-  // lowest base AND highest top, so a small overlap cannot erase a taller
-  // blocker. This conservative interval includes gaps between stacked props.
+  // Storing 255 - base lets a channel maximum retain the lowest base and
+  // highest top. The resulting interval includes any gaps between props.
   final _ink = ui.Paint()
     ..isAntiAlias = false
     ..blendMode = ui.BlendMode.lighten;
   final _copy = ui.Paint()..isAntiAlias = false;
 
-  // Restore the model channels over the red terrain channel in one pass.
-  // A - G undoes the inversion without turning transparent air bright green.
+  // A - G restores the base without turning transparent air green.
   final _decode = ui.Paint()
     ..blendMode = ui.BlendMode.plus
     ..colorFilter = const ui.ColorFilter.matrix([
@@ -107,14 +105,12 @@ final class LightField {
     ]);
   }
 
-  // Units, towers and barrels use just one transform per ground level.
   final _levels = List.generate(
     IslandRelief.layers,
     (level) => _encode(level * _step, 1),
   );
 
-  // The atlas has room for large palms on every tile. Restrict the
-  // per-pixel blend to each pose's occupied area, retaining integer edges.
+  // Atlas slots fit the largest palm. Blend only occupied texels.
   final _regions = <StackSlice, (ui.Rect, ui.Rect)>{};
 
   (ui.Rect, ui.Rect) _region(StackSlice slice) {

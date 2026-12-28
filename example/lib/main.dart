@@ -9,14 +9,102 @@ import 'package:megasprite_example/shadow_grid.dart';
 import 'package:megasprite_example/signal_isle.dart';
 import 'package:megasprite_example/stack_lab.dart';
 
-void main() => runApp(
-      MegaSpriteExampleApp(initialIdea: Uri.base.queryParameters['idea']),
-    );
+void main() {
+  final query = Uri.base.queryParameters;
+  runApp(
+    MegaSpriteExampleApp(
+      initialDemo: query['demo'],
+      initialIdea: query['idea'],
+    ),
+  );
+}
+
+enum _Demo {
+  signalIsle(
+    'signal-isle',
+    Icons.cell_tower_rounded,
+    'Signal Isle',
+    'Lead four scouts through the palms and disable two relays.',
+    SignalIsle(),
+  ),
+  pocketRally(
+    'pocket-rally',
+    Icons.sports_motorsports_rounded,
+    'Pocket Rally',
+    'Race four miniature cars across breakfast and art supplies.',
+    PocketRally(),
+  ),
+  ringMiner(
+    'ring-miner',
+    Icons.rocket_launch_rounded,
+    'Ring Miner',
+    'Fly a mining ship, cut asteroids and collect buried ore.',
+    RingMiner(),
+  ),
+  ideaGallery(
+    'idea-gallery',
+    Icons.view_in_ar_rounded,
+    'Idea gallery',
+    'Mix lights, bend a lighthouse and explore a turtle.',
+    IdeaGallery(),
+  ),
+  shadowGrid(
+    'shadow-grid',
+    Icons.grid_view_rounded,
+    'Shadow grid',
+    'Stream lit islands as you pan, zoom and cut the stone.',
+    ShadowGridPage(),
+  ),
+  orbit(
+    'orbit',
+    Icons.auto_awesome,
+    'Orbit',
+    'Compare Atlas and Shader with 2,048 moving stars.',
+    QuickStartPage(),
+  ),
+  stackLab(
+    'stack-lab',
+    Icons.layers_outlined,
+    'Stack lab',
+    'Rotate two models and inspect per-slice distance fields.',
+    StackLabPage(),
+  ),
+  packAndReload(
+    'pack-and-reload',
+    Icons.grid_view,
+    'Pack and reload',
+    'Build an atlas, export a ZIP and draw the reloaded sprites.',
+    AtlasRoundTripPage(),
+  ),
+  dropAFile(
+    'drop-a-file',
+    Icons.file_open_outlined,
+    'Drop a file',
+    'Animate a local image or single-page atlas ZIP.',
+    DropDemo(),
+  );
+
+  const _Demo(this.slug, this.icon, this.title, this.description, this.page);
+
+  final String slug;
+  final IconData icon;
+  final String title;
+  final String description;
+  final Widget page;
+}
+
+/// Resolve a direct example link. Existing experiment links take precedence.
+Widget? demoPage(String? demo, {String? idea}) =>
+    ideaPage(idea) ??
+    _Demo.values.where((entry) => entry.slug == demo).firstOrNull?.page;
 
 /// The example gallery. The demos also have standalone entry points.
 class MegaSpriteExampleApp extends StatelessWidget {
   /// Runs offline using generated art or local files.
-  const MegaSpriteExampleApp({this.initialIdea, super.key});
+  const MegaSpriteExampleApp({this.initialDemo, this.initialIdea, super.key});
+
+  /// Optional example selected by the web gallery's `?demo=` parameter.
+  final String? initialDemo;
 
   /// Optional experiment selected by the web gallery's `?idea=` parameter.
   final String? initialIdea;
@@ -33,7 +121,7 @@ class MegaSpriteExampleApp extends StatelessWidget {
             brightness: Brightness.dark,
           ),
         ),
-        home: ideaPage(initialIdea) ?? const _Gallery(),
+        home: demoPage(initialDemo, idea: initialIdea) ?? const _Gallery(),
       );
 }
 
@@ -42,19 +130,6 @@ class _Gallery extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget demo(IconData icon, String title, String body, Widget page) =>
-        ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          leading: Icon(icon, color: const Color(0xff65ebce)),
-          title: Text(title),
-          subtitle: Text(body),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(builder: (_) => page),
-          ),
-        );
-
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -73,60 +148,20 @@ class _Gallery extends StatelessWidget {
                   semanticLabel:
                       'Stacked lighthouse, roadster and contour view',
                 ),
-                demo(
-                  Icons.cell_tower_rounded,
-                  'Signal Isle',
-                  'Lead four scouts through the palms and disable two relays.',
-                  const SignalIsle(),
-                ),
-                demo(
-                  Icons.sports_motorsports_rounded,
-                  'Pocket Rally',
-                  'Race four miniature cars across breakfast and art supplies.',
-                  const PocketRally(),
-                ),
-                demo(
-                  Icons.rocket_launch_rounded,
-                  'Ring Miner',
-                  'Fly a mining ship, cut asteroids and collect buried ore.',
-                  const RingMiner(),
-                ),
-                demo(
-                  Icons.view_in_ar_rounded,
-                  'Idea gallery',
-                  'Mix lights, bend a lighthouse and explore a turtle.',
-                  const IdeaGallery(),
-                ),
-                demo(
-                  Icons.grid_view_rounded,
-                  'Shadow grid',
-                  'Stream lit islands as you pan, zoom and cut the stone.',
-                  const ShadowGridPage(),
-                ),
-                demo(
-                  Icons.auto_awesome,
-                  'Orbit',
-                  'Compare Atlas and Shader with 2,048 moving stars.',
-                  const QuickStartPage(),
-                ),
-                demo(
-                  Icons.layers_outlined,
-                  'Stack lab',
-                  'Rotate two models and inspect per-slice distance fields.',
-                  const StackLabPage(),
-                ),
-                demo(
-                  Icons.grid_view,
-                  'Pack and reload',
-                  'Build an atlas, export a ZIP and draw the reloaded sprites.',
-                  const AtlasRoundTripPage(),
-                ),
-                demo(
-                  Icons.file_open_outlined,
-                  'Drop a file',
-                  'Animate a local image or single-page atlas ZIP.',
-                  const DropDemo(),
-                ),
+                for (final demo in _Demo.values)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    leading: Icon(demo.icon, color: const Color(0xff65ebce)),
+                    title: Text(demo.title),
+                    subtitle: Text(demo.description),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => demo.page),
+                    ),
+                  ),
               ],
             ),
           ),

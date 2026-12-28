@@ -38,11 +38,9 @@ vec4 illuminate(vec3 p, vec3 normal, float ambient) {
   float f = d2 / (uLamp.w * uLamp.w);
   if (f >= 1.0) return vec4(0.0);
   vec3 dir = delta * inversesqrt(max(0.01, d2));
-  // A small wrap around the terminator keeps low, grazing shots visible.
   float diffuse = max(0.0, 0.8 * dot(normal, dir) + 0.2);
   if (diffuse <= 0.0) return vec4(0.0);
   if (uEnergy.w > 0.5 && d2 > 81.0) {
-    // Bias away from the receiver and stop just before the glowing barrel.
     vec3 start = p + normal * 1.8 + dir;
     vec3 endPoint = uLamp.xyz - dir * 5.0;
     if (visibility(start / stride, endPoint / stride) == 0.0) return vec4(0.0);

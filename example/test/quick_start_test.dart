@@ -14,7 +14,7 @@ void main() {
     expect(atlas.sprites, hasLength(2048));
     final image = atlas.atlas.image;
     final pixels = await tester.runAsync(image.toByteData);
-    expect(pixels!.getUint32(0), 0); // Transparent corner.
+    expect(pixels!.getUint32(0), 0);
     expect(pixels.getUint32(4 * (image.width * 2 + 2)), 0xffffffff);
     final first = atlas.sprites.first.rect;
     await tester.pump(const Duration(seconds: 1));
