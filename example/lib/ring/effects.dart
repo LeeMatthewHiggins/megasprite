@@ -20,8 +20,6 @@ void _glow(Canvas c, Offset point, double radius, Color color) {
   );
 }
 
-// The packed coordinates move together. Lifetime and drawing properties
-// stay on the particle so the painter can read them in emission order.
 class _Particle extends ecs.Vector2Component {
   _Particle(
     super.x,
@@ -63,8 +61,7 @@ class _ParticleMotion extends ecs.System {
   double _seconds = 0;
 
   void advance(double seconds) {
-    // Keep the same unrounded 1/120 s motion as the flight. Rounding each
-    // tick to 8,333 µs would leave some .65 s plumes alive one extra frame.
+    // Rounding 1/120 s to 8,333 µs leaves some plumes alive one extra frame.
     _seconds = seconds;
     world.process(
       delta: Duration(
@@ -83,8 +80,7 @@ class _ParticleMotion extends ecs.System {
   }
 }
 
-// Keep particle simulation separate from the fixed-step rigid bodies. The
-// deterministic geology and cargo never depend on a frame's particle count.
+// Particle counts must never influence geology or cargo.
 class _Particles {
   _Particles() {
     final builder = ecs.WorldBuilder()
@@ -178,8 +174,7 @@ class _Particles {
   void advance(double dt, RingFlight flight) {
     _pulse -= dt;
     _flashes.updateAll((_, value) => value - dt);
-    // Impacts emitted during flight move this frame. The new exhaust starts
-    // at the nozzles after motion and is visible immediately at age zero.
+    // Impacts advance this frame. New exhaust stays at the nozzles at age zero.
     _motion.advance(dt);
     _untilPuff -= dt;
     if (_untilPuff > 0) return;
@@ -214,7 +209,6 @@ class _Particles {
 
   void dust(Canvas c, RingFlight flight, Rect view) {
     final paint = Paint()..isAntiAlias = false;
-    // Far gravel lies behind the playable ring and moves more slowly.
     final drift = (flight.position - dock) * .48;
     for (var i = 0; i < 148; i++) {
       final x = ((i * 743.0 - drift.dx + 1100) % 2200) - 1100;
@@ -230,7 +224,6 @@ class _Particles {
       paint.color = const Color(0xff383552);
       c.drawRect(Rect.fromLTWH(x - unit, y, 2 * unit, unit), paint);
     }
-    // Give the continuous ring a visible inner and outer shore.
     for (final r in [dock.dy - beltWidth, dock.dy + beltWidth]) {
       if ((flight.position.distance - r).abs() > view.longestSide) continue;
       c
@@ -284,8 +277,6 @@ class _Particles {
           paint,
         );
         if (p.collect && t > .2) {
-          // Let the first sparks leave the channel before blooming. A
-          // cluster of overlapping flares can obscure the lit mineral face.
           final opacity = ((t - .2) * 2).clamp(0.0, .26);
           _glow(canvas, pos, 10, p.color.withValues(alpha: opacity));
         }
@@ -306,8 +297,6 @@ class _Particles {
       }
       _glow(canvas, p, _split ? 72 : 28, _amber.withValues(alpha: .24));
     }
-    // Pixel-stepped discs form a tapered gas jet, anchored at the engine
-    // outlets, with a short pilot flame even while the engines are idling.
     final active = flight.thrust && !flight.brake;
     canvas
       ..save()
@@ -373,8 +362,6 @@ void _beam(Canvas c, RingFlight flight) {
   }
   _glow(c, start, 25, const Color(0xbbff872a));
   if (beam.target == null) return;
-  // Leave most of the hot rock visible. The stack shader illuminates
-  // the channel and its rim, this halo belongs to the plasma alone.
   _glow(c, end, 25 + pulse * 3, const Color(0xa0ff6921));
   paint.color = const Color(0xfffffcd4);
   c.drawCircle(end, 5, paint);

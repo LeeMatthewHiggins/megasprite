@@ -13,7 +13,6 @@ import 'package:megasprite/src/packing/packing_strategy.dart';
 class MaxRectsPacker implements PackingStrategy {
   List<FreeRect> _freeRects = [];
 
-  /// Clears the list of available rectangles.
   @override
   void reset() {
     _freeRects = [];

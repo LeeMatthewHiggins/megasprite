@@ -11,8 +11,7 @@ extension _Squad on _Ink {
     if (z >= 18) _helmet(z, uniform, shell, highlight);
   }
 
-  // Knees move half as far as the toe. Alternating strides keep both
-  // trousers joined at the hip even at full sprint.
+  // Half the toe displacement keeps both legs joined at the hip.
   void _boots(int z, int step) {
     for (final side in [-1.0, 1.0]) {
       final reach = step * side * (z < 3 ? 2 : (7 - z) / 3);
@@ -39,7 +38,6 @@ extension _Squad on _Ink {
       box(-4, y - 1, 3, 2, 0x7c8d64);
     }
 
-    // Canvas pack with leather binding, high rolled blanket and two clasps.
     box(-9, -4, 5, 8, _ink);
     box(-9, -3, 5, 6, z > 11 ? 0xb3bd74 : 0x688550);
     for (final side in [-3.0, 2.0]) {
@@ -96,7 +94,6 @@ extension _Squad on _Ink {
     circle(-.5, -.5, r - .7, shell);
     circle(-1, -2, r - 2, highlight);
     circle(-.5, -.5, r - 2.5, shell);
-    // A cream recognition stripe wraps from the nape over the crown.
     box(-r, -1, r + 2, 2, z == 19 ? 0xe4b590 : _ivory);
     if (z == 24) box(-3, -3, 2, 1, _ivory);
   }

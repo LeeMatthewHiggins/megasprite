@@ -14,8 +14,7 @@ Rect _columnRect(int index) => Rect.fromLTWH(
 
 typedef _SurfaceSheets = ({Image surface, Image columns, List<double> radii});
 
-// Read back once. Only the raster bytes and dimensions cross the isolate
-// boundary. The UI isolate owns all pictures, painters and image handles.
+// Only raster bytes and dimensions cross isolates. The UI owns image handles.
 Future<_SurfaceSheets> _bakeSurfaces(Image colour, List<int> counts) async {
   final bytes = await colour.toByteData();
   if (bytes == null) throw StateError('Could not read the model atlas');
@@ -38,8 +37,7 @@ typedef _BakeInput = ({Uint8List rgba, List<int> counts});
 typedef _Maps = ({Uint8List surface, Uint8List columns, List<double> radii});
 
 _Maps _lightMaps(_BakeInput input) {
-  // After reading a form we can overwrite just its tiles with surface data.
-  // This avoids a second full-size atlas allocation during the bake.
+  // Reuse processed tiles for surface data to avoid a second atlas allocation.
   final surface = input.rgba;
   final rows = (input.counts.length / _columnsAcross).ceil();
   final columns = Uint8List(rows * _columnWidth * _rowBytes);
@@ -78,9 +76,7 @@ int _sliceOrigin(int index) =>
         index % FieldModels.atlasColumns) *
     _rowBytes;
 
-// A single vertical strip always has complete rows. Let the gallery baker
-// pad each volume independently so the last plane of one stack never
-// contributes to the gradient or ambient occlusion of the next stack.
+// Pad volumes separately so neighbouring stacks cannot affect gradients or AO.
 Uint8List _extract(Uint8List pixels, int first, int layers) {
   final strip = Uint8List(_rowBytes * _tile * layers);
   var write = 0;

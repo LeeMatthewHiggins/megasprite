@@ -106,7 +106,7 @@ class _DropDemoState extends State<DropDemo>
       );
       _clear();
       _painter = next;
-      atlas = null; // Ownership passes to this state.
+      atlas = null;
       unawaited(_clock.repeat());
     } on Object catch (error) {
       _error = 'Could not load file\n$error';

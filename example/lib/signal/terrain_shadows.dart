@@ -1,8 +1,7 @@
 part of 'terrain.dart';
 
-// Cast all stationary models onto one plane at sea level. For a point at
-// height h, the corresponding sample on that plane is p + h * direction.
-// Both caster and receiver use this transform, including across cliff edges.
+// Project both casters and receivers to p + h * direction at sea level
+// so shadows cross cliffs consistently.
 Future<void> _bakeShadows(
   _Bake map,
   FieldModels models,
@@ -38,8 +37,7 @@ Future<void> _bakeShadows(
 
 void _receiveShadows(_Bake map, Uint8List mask) {
   final sun = IslandSun.direction;
-  // Shade the risers as well as the tops. A different face of a step
-  // becomes visible as the island turns.
+  // Rotation exposes different risers, so shade them along with the tops.
   for (var z = 0; z < IslandRelief.layers; z++) {
     final dx = (z * sun.dx).round();
     final dy = (z * sun.dy).round();

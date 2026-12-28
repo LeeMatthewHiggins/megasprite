@@ -151,8 +151,6 @@ void _projector(Canvas canvas, Projection view, Scene scene) {
   canvas.restore();
 }
 
-// Scrubbing determines both the advancing front and the ballistic debris.
-// The two emitters follow the tower and the shorter, wider island base.
 void _fragments(Canvas canvas, Projection view, Scene scene) {
   final pen = Paint()..isAntiAlias = false;
   for (var i = 1; i <= 360; i++) {
@@ -199,7 +197,6 @@ void _glow(
   shader.dispose();
 }
 
-// Small flakes pass behind the island. Larger ones cross the foreground.
 void _snow(
   Canvas canvas,
   Size size,
@@ -274,8 +271,6 @@ void _star(
     ..drawCircle(p, s * 1.25, paint..color = const Color(0xffffffe4));
 }
 
-// Atmospheric scattering is drawn on the far or near side of the tower.
-// In Night watch the same direction also lights the model.
 void _lampBeam(Canvas canvas, Projection view, Scene scene, bool front) {
   final winter = scene.idea == Idea.frost;
   final angle = (winter ? .5 * scene.lamp : scene.lamp) + view.yaw;
@@ -391,7 +386,6 @@ void _backdrop(Canvas canvas, Size size, Scene scene, Projection view) {
   pen.shader = null;
   sky.dispose();
   if (sea && !scan) {
-    // Broken caustic rays and suspended particles in the water.
     for (var i = 0; i < 9; i++) {
       final x = ((i * .382 + .08) % 1 + math.sin(t * .27 + i) * .03) * w;
       final length = (.35 + i % 3 * .16) * h;

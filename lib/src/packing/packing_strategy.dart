@@ -3,7 +3,6 @@ import 'package:megasprite/src/models/sprite_frame.dart';
 
 /// Placements on a single page and the input frames still to pack.
 class PackingResult {
-  /// Records the outcome of one call to [PackingStrategy.pack].
   const PackingResult({
     required this.packed,
     required this.overflow,

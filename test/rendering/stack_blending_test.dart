@@ -1,7 +1,9 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:megasprite/src/texture_layout.dart';
 
 enum _Tile {
   clear(0x00000000),
@@ -92,7 +94,7 @@ void main() {
       sprites.removeRange(first, sprites.length);
 
       final program =
-          await FragmentProgram.fromAsset('shaders/sprite_shader.frag');
+          await FragmentProgram.fromAsset(SpriteTextureLayout.shaderAsset);
       final shader = program.fragmentShader();
       addTearDown(shader.dispose);
       final batch = SpriteBatch(sprites.length);
@@ -132,7 +134,10 @@ void main() {
       final frame = PictureRecorder();
       painter.paint(Canvas(frame), size);
       await _checkPixels(frame.endRecording(), 'Shader');
-      expect(drawn!.positionTextureHeight, 1 + 255 * stride);
+      expect(
+        drawn!.positionTextureHeight,
+        1 + 255 * (stride + (kIsWeb ? 1 : 0)),
+      );
       expect(drawn!.coverage!.completeSprites, sprites.length);
     });
   }

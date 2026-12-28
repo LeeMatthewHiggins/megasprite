@@ -7,17 +7,22 @@ flutter pub get
 (cd example && flutter pub get)
 (cd tool/atlas_creator && flutter pub get)
 (cd tool/megasprite_cli && flutter pub get)
-dart format --output=none --set-exit-if-changed lib test example/lib example/test example/tool tool/check_readme.dart tool/atlas_creator/lib tool/atlas_creator/test tool/megasprite_cli/bin tool/megasprite_cli/lib tool/megasprite_cli/test
+dart format --output=none --set-exit-if-changed lib test example/lib example/test example/tool tool/check_readme.dart tool/check_web.dart tool/build_pages.dart tool/pages tool/atlas_creator/lib tool/atlas_creator/test tool/megasprite_cli/bin tool/megasprite_cli/lib tool/megasprite_cli/test
 dart analyze --fatal-infos
 dart run tool/check_readme.dart
 flutter test
 (cd example && flutter test)
 (cd tool/atlas_creator && flutter test)
 (cd tool/megasprite_cli && dart test)
-(cd example && flutter build web --release)
+dart tool/build_pages.dart
+dart tool/check_web.dart
 ```
 
-Read the [0.2 API review](doc/api-review.md) for ownership, geometry and scheduling tradeoffs.
+## Preview the web gallery
+
+The [Dart builder](tool/build_pages.dart) puts the example app and Atlas Creator under `build/pages/`. For a local HTTP server rooted there, build with `dart tool/build_pages.dart --base-href=/`. The server must send `.wasm` files as `application/wasm`. Check that Orbit draws all four arms and switch to Shader. In Atlas Creator, drop PNGs on the left, build a page and export a ZIP.
+
+The [Pages workflow](.github/workflows/pages.yml) saves a `megasprite-wasm` build for seven days on pull requests and publishes from `main` under `/megasprite/`. After changing links or screenshots, run `dart tool/build_pages.dart --skip-build` with the same base path as the last build.
 
 ## Testing a change
 

@@ -51,7 +51,6 @@ class PageLayout {
 
 /// Exposes atlas metadata without transferring ownership of image handles.
 abstract interface class AtlasLayoutSource {
-  /// Animations referenced by this layout.
   List<AnimationDescriptor> get animations;
 
   /// Returns page dimensions, sprite placements, aliases and animations.

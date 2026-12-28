@@ -38,7 +38,6 @@ void bakeReflectionField(Uint8List surface) {
       }
     }
     final sdf = signedDistanceField(mask, _side, _side, spread: spread);
-    // Propagate the closest lower layer at a cost of one voxel per slice.
     for (var y = 0; y < _side; y++) {
       final row = _row(y, z);
       for (var x = 0; x < _side; x++) {

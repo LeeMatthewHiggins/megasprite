@@ -21,7 +21,6 @@ float clouds(vec2 p) {
 }
 
 vec3 space(vec2 p) {
-  // A ragged diagonal dust cloud, with a second, colder emission nebula.
   vec2 v = vec2(p.x*0.011, (p.y+p.x*0.43)*0.021);
   float large = clouds(v);
   float detail = clouds(2.91*v + 1.8*large);
@@ -33,7 +32,6 @@ vec3 space(vec2 p) {
   float star = grain(floor(p));
   sky += vec3(0.39,0.50,0.66)*smoothstep(0.992-0.008*wisp,1.0,star)*0.71;
 
-  // Occasional four-point stars, kept clear of the cell boundary.
   vec2 cell = floor(p/47.0);
   float kind = grain(cell+43.2);
   vec2 center = floor(vec2(grain(cell+8.0),grain(cell+37.0))*38.0)+4.0;
@@ -54,7 +52,6 @@ const float tilt = 0.19;
 vec3 giant(vec2 p, float z, float day) {
   float latitude = 0.982*p.y - tilt*z;
   vec2 q = vec2(1.2*p.x+0.01*uTime,latitude*4.3);
-  // Stretch and twist a small patch of the belt around the eye of a storm.
   vec2 vortex = (p-vec2(-0.49,-0.29))*vec2(4.5,11.0);
   float eye = dot(vortex,vortex);
   float wind = exp2(-eye*1.5);
@@ -90,7 +87,6 @@ vec3 rings(vec3 sky, vec2 p, float dust, float footprint) {
   line += 0.57*(1.0-smoothstep(0.0,width,abs(r-3.39)));
   float opacity = (0.55*broad+0.22*outer+0.66*line)*striae;
   opacity *= 0.72 + 0.48*dust;
-  // The planet blocks low sunlight across the nearer, right-hand arc.
   float eclipse = smoothstep(0.27,1.12,p.x)*step(0.0,p.y);
   vec3 light = mix(vec3(0.32,0.60,0.77),vec3(0.64,0.50,0.78),
                    0.5+0.5*sin(r*5.9));
@@ -122,7 +118,6 @@ void main() {
   }
   if (d > 1.0 || p.y > 0.0) color = rings(color,p,dust,unit/(radius*tilt));
 
-  // Fade the sky under the instruments and around the reticle.
   float hud = smoothstep(0.0,0.15,min(uv.y,1.0-uv.y));
   float focus = smoothstep(0.03,0.31,length(uv-0.5));
   color *= (0.34+0.66*hud)*(0.47+0.53*focus);

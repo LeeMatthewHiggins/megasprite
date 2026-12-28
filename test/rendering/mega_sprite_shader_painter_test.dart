@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:megasprite/src/texture_layout.dart';
 
 const _red = Sprite(
   sourceRect: Rect.fromLTWH(0, 0, 4, 4),
@@ -45,7 +46,7 @@ void main() {
   setUp(() async {
     atlas = await _atlas();
     final program =
-        await FragmentProgram.fromAsset('shaders/sprite_shader.frag');
+        await FragmentProgram.fromAsset(SpriteTextureLayout.shaderAsset);
     shader = program.fragmentShader();
     sprites
       ..clear()
@@ -122,7 +123,6 @@ void main() {
     paint().dispose();
     expect(drawn, hasLength(1));
 
-    // Transpose the grid without changing its number of cells.
     const tall = Size(16, 32);
     paint(tall).dispose();
     expect(drawn, hasLength(1));
@@ -131,7 +131,6 @@ void main() {
     expect(drawn.last.$2.gridColumns, 1);
     expect(drawn.last.$2.gridRows, 2);
 
-    // Resize twice while an upload is in progress, returning to the old size.
     requestedId++;
     paint(tall).dispose();
     paint(const Size(32, 32)).dispose();
@@ -192,7 +191,7 @@ void main() {
       );
     }
 
-    update(15, _red.sourceRect); // Spans two cells.
+    update(15, _red.sourceRect);
     painter = MegaSpriteShaderPainter.batch(
       batch: batch,
       atlas: atlas,

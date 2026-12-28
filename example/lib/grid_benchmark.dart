@@ -1,5 +1,3 @@
-// Native residency and update benchmark. No vsync or presentation claims.
-// From example/ run: bash tool/run_grid_benchmark.sh
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -17,7 +15,6 @@ const _home = (x: 0, y: 0);
 // The 8, 12, 16 and 24-tick orbits change phase on each pan and
 // return to their original positions after all eight moves.
 const _ticksPerStop = 54;
-// Each move keeps two islands and reveals two. All 16 are visited.
 const _route = [
   (0, 0),
   (1, 0),
@@ -51,7 +48,6 @@ Future<void> main() async {
   }
 }
 
-// Read back validation images outside all measured intervals.
 Future<Uint8List> _snapshot(LightVolume volume) async {
   const side = 128;
   final scene = Scene(Idea.shadows)..lampCount = 0;
@@ -166,12 +162,10 @@ Future<Map<String, Object>> _measure(bool stream) async {
           }
         }
         var cache = 0;
-        // Count the shared colour and lookup sheets only once.
         const sheet = 96 * 96 * 40 * 4;
         var textures = 2 * sheet;
         for (final volume in loaded.values) {
           cache += volume.cacheBytes;
-          // Each island owns its surface, height and light images.
           final light = volume.lightTextureBytes - sheet;
           textures += sheet + 96 * 96 * 4 + light;
         }

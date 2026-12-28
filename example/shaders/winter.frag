@@ -47,14 +47,12 @@ vec3 winter(vec3 p, vec3 paint, vec2 gradient, float top) {
                     + 0.25*sin(0.63*p.y - 0.18*p.x);
   float caps = smoothstep(0.02,0.40,uFrost);
   float deep = smoothstep(0.45,1.0,uFrost);
-  // Deep snow fills the shaded steps between courses of roof tiles.
   vec3 snow = vec3(0.52,0.66,0.90)
             + vec3(0.40,0.28,0.11)*(0.58*top + 0.42*light)
             + vec3(0.10,0.08,0.03)*deep;
   vec2 tower = p.xy - vec2(54.0,39.0);
   float radius = length(tower);
   if (z < 8.0) {
-    // Dark stone between the snow line and an icy tide mark.
     float slab = seed(vec3(floor(p.xy/4.0),0.0));
     vec3 rock = vec3(0.055,0.09,0.20)
               + vec3(0.20,0.23,0.31)*(light*0.48 + slab*0.52);
@@ -67,7 +65,6 @@ vec3 winter(vec3 p, vec3 paint, vec2 gradient, float top) {
     return dust(rock,snow,p,sky*caps*bank*(0.58+0.42*top));
   }
   if (z == 8.0) {
-    // Short shadows underneath the real ground contacts and nearby boughs.
     float shade = 0.0;
     for (int i=1;i<=6;++i) {
       float h = float(i);
@@ -80,14 +77,12 @@ vec3 winter(vec3 p, vec3 paint, vec2 gradient, float top) {
     snow -= vec3(0.085,0.055,0.02)*drift;
     float path = step(0.78,paint.r);
     snow -= vec3(0.15,0.15,0.12)*path*(1.0-deep*0.7);
-    // Spill from the keeper's two windows across the snow.
     float pool = 1.0-smoothstep(0.0,9.0,length((p.xy-vec2(34.0,55.0))*vec2(0.76,1.0)));
     snow += vec3(0.52,0.09,-0.36)*pool;
     float cover = smoothstep(0.02,0.38,uFrost-0.24*drift);
     return dust(paint*vec3(0.55,0.64,0.86),snow,p,cover);
   }
   if (paint.g > max(paint.r,paint.b)) {
-    // Dark, layered firs with snow weighing down the upper boughs.
     vec3 pine = vec3(0.035,0.16,0.24) + vec3(0.05,0.19,0.18)*light;
     float bough = sky*(0.22 + 0.78*max(top,0.45*deep + 0.35*drift));
     return dust(pine,snow,p,caps*bough);
@@ -118,7 +113,6 @@ vec3 winter(vec3 p, vec3 paint, vec2 gradient, float top) {
     wall *= 1.0-vec3(0.15,0.085,0.0)*deep;
     return wall;
   }
-  // Cottage, chimney, tree trunks. Keep the red fascia visible below the snow.
   if (z >= 15.0 && paint.r > 0.55) {
     vec3 cap = snow + vec3(0.09,0.095,0.04)*(1.0-top);
     return dust(paint*vec3(0.83,0.71,0.82),cap,p,caps*sky*(z == 15.0 ? top : 1.0));

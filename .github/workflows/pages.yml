@@ -1,0 +1,70 @@
+name: Web gallery
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.44.4'
+          cache: true
+      - run: flutter pub get
+      - name: Build examples and editor for WebAssembly
+        run: dart tool/build_pages.dart
+      - name: Set up headless Chrome with software WebGL
+        run: |
+          chrome="$RUNNER_TEMP/chrome-webgl"
+          cat > "$chrome" <<'SH'
+          #!/bin/sh
+          exec google-chrome --use-angle=swiftshader --enable-unsafe-swiftshader --disable-dev-shm-usage "$@"
+          SH
+          chmod +x "$chrome"
+          echo "CHROME_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
+      - name: Verify atlas and shader pixels in Chrome
+        timeout-minutes: 5
+        run: |
+          flutter test --no-pub --platform chrome --wasm --no-cross-origin-isolation test/rendering/mega_sprite_layer_test.dart --plain-name "large atlas" -r expanded
+          dart tool/check_web.dart
+      - name: Save a review build
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: megasprite-wasm
+          path: build/pages
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: build/pages
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the gallery
+        id: deployment
+        uses: actions/deploy-pages@v4

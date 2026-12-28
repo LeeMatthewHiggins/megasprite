@@ -1,6 +1,6 @@
 name: megasprite_cli
-description: Pure Dart CLI for building megasprite sprite atlases.
-version: 0.0.1
+description: Pack, inspect and verify MegaSprite atlases and generate Dart IDs.
+version: 0.1.0
 publish_to: none
 
 environment:

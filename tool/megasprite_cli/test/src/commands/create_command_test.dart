@@ -24,8 +24,6 @@ Uint8List _solidPng(int width, int height, int r, int g, int b) {
   return SpriteImageCodec.encodePng(pixels, width, height);
 }
 
-/// A horizontal strip of [frames] solid-colored squares, each [cellSize]
-/// pixels wide and tall.
 Uint8List _stripSheetPng(int frames, int cellSize) {
   final width = frames * cellSize;
   final pixels = Uint8List(width * cellSize * 4);
@@ -293,7 +291,7 @@ void main() {
       expect(summary['animations'], ['walk']);
     });
 
-    test('rejects NaN frame rates before writing malformed JSON', () async {
+    test('reports a NaN frame rate as a JSON usage error', () async {
       final zipPath = p.join(tempDir.path, 'atlas.zip');
       final result = await commandRunner.run([
         'create',
@@ -307,10 +305,18 @@ void main() {
         'NaN',
         '-o',
         zipPath,
+        '--json',
       ]);
 
       expect(result, ExitCode.usage.code);
       expect(File(zipPath).existsSync(), isFalse);
+      verifyNever(() => logger.info(any()));
+      final line = verify(
+        () => logger.err(captureAny(), style: any(named: 'style')),
+      ).captured.single;
+      final error = jsonDecode(line as String) as Map<String, dynamic>;
+      expect(error['exitCode'], ExitCode.usage.code);
+      expect(error['error'], contains('--sheet-fps'));
     });
 
     test('slices a sprite sheet and creates an animation from it', () async {
@@ -415,6 +421,40 @@ void main() {
               .deserialize(contents.descriptorContent);
 
       expect(descriptor.animations, isEmpty);
+    });
+
+    test('keeps manifest clips when naming the sheet animation', () async {
+      final manifest = File(p.join(tempDir.path, 'animations.json'))
+        ..writeAsStringSync(
+          jsonEncode({
+            'walk': {
+              'frames': ['hero/walk/0_0'],
+            },
+          }),
+        );
+      final result = await commandRunner.run([
+        'create',
+        '--sprite-sheet',
+        sheetPath,
+        '--sheet-name',
+        'hero/walk',
+        '--sheet-columns',
+        '4',
+        '--sheet-rows',
+        '1',
+        '--animations',
+        manifest.path,
+        '-o',
+        p.join(tempDir.path, 'atlas.zip'),
+        '-s',
+        '512',
+        '--json',
+      ]);
+
+      expect(result, ExitCode.success.code);
+      final line = verify(() => logger.info(captureAny())).captured.single;
+      final summary = jsonDecode(line as String) as Map<String, dynamic>;
+      expect(summary['animations'], ['walk', 'walk_2']);
     });
 
     test('combines --input and --sprite-sheet sprites', () async {

@@ -17,8 +17,7 @@ typedef LightMaps = ({
 const _side = 96;
 const _layers = 40;
 const _columns = 8;
-// Empty padding lets the outermost probe cross a model edge without ever
-// wrapping into another row, another layer or an adjacent atlas tile.
+// Padding prevents probes wrapping to a different row, slice or atlas tile.
 const _pad = 6;
 const _row = _side + 2 * _pad;
 const _plane = _row * _row;
@@ -194,8 +193,7 @@ class EditableTemple {
       if (cells.isNotEmpty) batches.add(cells);
     }
 
-    // All occupancy edits are complete before shading. Overlapping regions
-    // therefore compare against their final value and report each cell once.
+    // Shade after all edits so overlaps report only the final value, once.
     final changed = <int>[];
     final columns = <int>[];
     for (final cells in batches) {
@@ -209,7 +207,6 @@ class EditableTemple {
     return changed;
   }
 
-  // Match cutTemple's spherical brush and integer Z layer centres.
   List<int> _erase(TempleCut cut) {
     final cells = <int>[];
     final r = cut.radius;
@@ -253,8 +250,7 @@ class EditableTemple {
       bottom = math.min(bottom, z);
       top = math.max(top, z);
     }
-    // The farthest AO probe can reach six cells along either tangent.
-    // Restrict the scan to the changed solid region plus that margin.
+    // The farthest AO probe reaches six cells along either tangent.
     left = math.max(0, left - _pad);
     back = math.max(0, back - _pad);
     bottom = math.max(0, bottom - _pad);
@@ -342,14 +338,12 @@ void _shade(Uint8List s, int i, Uint8List output, int p, int row, int plane) {
     return;
   }
 
-  // Differences across the three axes point from occupied to empty space.
   // Tangential neighbours soften stair steps without blurring thin edges.
   final nx = _gradient(s, i, 1, row, plane);
   final ny = _gradient(s, i, row, 1, plane);
   final nz = _gradient(s, i, plane, 1, row);
   final norm = nx.abs() + ny.abs() + nz.abs();
   if (norm == 0) {
-    // Isolated samples and symmetric thin sheets default to upward.
     output[p] = output[p + 1] = 128;
   } else {
     // Fold the downward hemisphere back into the enclosing square.
@@ -360,8 +354,7 @@ void _shade(Uint8List s, int i, Uint8List output, int p, int row, int plane) {
     output[p + 1] = ((v + norm) * 127.5 / norm).round();
   }
 
-  // Average the hemispheres of exposed faces. This also shades vertical
-  // walls inside holes and the undersides of overhangs.
+  // Sample exposed hemispheres to include cut walls and overhangs.
   var blocked = 0;
   if (s[i - 1] == 0) blocked += _face(s, i, -1, row, plane, plane);
   if (s[i + 1] == 0) blocked += _face(s, i, 1, row, plane, plane);

@@ -29,8 +29,6 @@ vec3 contactPoint(vec2 pixel, vec3 cell, vec3 v) {
   return p+v*min(edge.x,min(edge.y,edge.z));
 }
 
-// Evaluate the secondary surface once, including live shadows, the local
-// light map and emission. Its own indirect reflection uses the environment.
 vec3 traceLight(vec2 pixel, vec3 point, vec3 n, vec3 v, float rough,
                 float metallic, vec3 sky) {
   // Spend a ray only on smooth metal. Dielectrics keep their environment

@@ -1,15 +1,12 @@
 part of 'terrain.dart';
 
-// Every cut runs from the west to the east shore. Transparent padding above
-// and below centres each one in a square tile for SpriteStackPainter.
+// Pad each west-east section to a square tile for SpriteStackPainter.
 const _side = IslandRelief.width;
 const _top = (_side - IslandRelief.height) ~/ 2;
 const _columns = 4;
 const _sheetWidth = _columns * _side;
 
 extension _Headlands on _IslandArt {
-  // Where these headlands meet the sea, the sand narrows to a wet ledge.
-  // The rest of the coast stays accessible from a gently stepped beach.
   double _cape(int x, int y) {
     final u = (x - _rim) * _pixel;
     final v = (y - _rim) * _pixel;
@@ -23,9 +20,8 @@ extension _Headlands on _IslandArt {
   }
 
   (Uint8List, IslandRelief) _cutLayers() {
-    // The fixed sun casts towards the south-east. A ray back to the sun
-    // only reads earlier rows or columns to the left, so we can shade each
-    // column as soon as we know its height. Untouched water stays at zero.
+    // With shadows falling south-east, upstream heights are already available
+    // in row-major order. Untouched water stays at zero.
     assert(
       IslandSun.direction.dx >= 0 && IslandSun.direction.dy >= 0,
       'Terrain traversal must follow the shadow direction',
@@ -56,7 +52,6 @@ extension _Headlands on _IslandArt {
           if (shaded) _shade(sheet, pixel);
         }
         _write(sheet, first + offsets[height], top);
-        // Only water remains in the backing image, even under the beach.
         _dot(i, 0x209e9f);
       }
     }
@@ -79,8 +74,6 @@ extension _Headlands on _IslandArt {
     return math.min(13 + cape * 2, bank + _grass[i] / 2);
   }
 
-  // March towards the sun in map space once at bake time. A cliff can cast
-  // its shadow across the beach and into the shallows when it meets the sea.
   bool _inShadow(Uint8List heights, int index, int i) {
     if (_grass[i] > 0) return false;
     final base = heights[index];

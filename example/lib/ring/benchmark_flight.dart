@@ -22,8 +22,6 @@ RingFlight benchmarkFlight(int requested, {bool large = false}) {
     'requested',
   );
 
-  // Reverse drift gives the cutter time to open the first channel before
-  // the accelerating tug reaches it. All subsequent contacts are simulated.
   flight
     ..position = const Offset(-350, 2590)
     ..heading = 0
@@ -36,9 +34,7 @@ RingFlight benchmarkFlight(int requested, {bool large = false}) {
     flight.rocks.add(target);
   }
 
-  // A viewport-wide period keeps the density steady as the camera moves.
-  // The shuffled prefix adds bodies with load without shrinking existing
-  // rocks. Stagger each row, then populate both offscreen flight margins.
+  // The shuffled prefix increases density without shrinking existing rocks.
   const width = 1582.03125;
   final columns = large ? 14 : 50;
   final rows = large ? 8 : 28;

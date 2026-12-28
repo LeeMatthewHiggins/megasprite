@@ -6,7 +6,6 @@ import 'package:megasprite/src/sprite.dart';
 
 /// Stored rectangle in page coordinates, plus optional trim metadata.
 class SpriteDescriptor extends data.SpriteDescriptor {
-  /// Describes one frame as stored, with optional upright crop offsets.
   const SpriteDescriptor({
     required super.pageIndex,
     required super.x,

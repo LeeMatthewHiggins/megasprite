@@ -42,7 +42,6 @@ Future<void> _snapshot(WidgetTester tester, String name) async {
   );
 }
 
-// Capture three views of a single simulation instant for the example guide.
 Future<void> _compareLights(WidgetTester tester) async {
   final recorder = _preview.isEmpty ? null : ui.PictureRecorder();
   final canvas = recorder == null ? null : Canvas(recorder);

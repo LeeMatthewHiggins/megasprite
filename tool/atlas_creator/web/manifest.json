@@ -1,12 +1,12 @@
 {
-    "name": "atlas_creator",
-    "short_name": "atlas_creator",
+    "name": "MegaSprite Atlas Creator",
+    "short_name": "Atlas Creator",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#15171b",
+    "theme_color": "#15171b",
+    "description": "Pack images into sprite atlases, preview animations and export a ZIP for MegaSprite.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

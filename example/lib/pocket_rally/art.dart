@@ -166,9 +166,7 @@ class RallyArt {
   void _headlights(Canvas c, Racer car, Race race, bool night) {
     final origin = car.position + Offset.fromDirection(car.angle, 35);
     c.save();
-    // Clip out the silhouettes behind nearby obstacles and rival cars.
-    // A difference clip for each projected shadow is constructed in one
-    // even-odd contour pair so Flutter's path clip can keep the outside.
+    // Even-odd contours subtract nearby silhouettes from each shadow clip.
     void occluder(Offset centre, double radius) {
       final d = centre - origin;
       final length = d.distance;
@@ -314,8 +312,6 @@ class RallyArt {
       return Offset(local.dx, local.dy * pitch);
     }
 
-    // Draw in ground-depth order. A car passing behind the cup disappears
-    // behind the raised rim, while one passing in front covers the saucer.
     final props = race.course.props.toList()
       ..sort((a, b) => project(a.center).dy.compareTo(project(b.center).dy));
     var next = 0;
@@ -453,8 +449,7 @@ class RallyView {
     final lead = player.velocity * .31 + Offset.fromDirection(player.angle, 56);
     _focus =
         Offset.lerp(_focus, player.position + lead, 1 - math.exp(-8 * dt))!;
-    // Retain a lap of marks in half-second paths. Replaying a path per
-    // time bucket keeps the draw count independent of display frame rate.
+    // Time-based mark batches keep draw counts independent of frame rate.
     final now = race.elapsed;
     _trails.removeWhere((m) => now - m.time >= _rubberLife);
     _smoke.removeWhere((m) => now - m.time >= _smokeLife);

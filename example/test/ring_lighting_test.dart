@@ -49,7 +49,6 @@ Future<Uint8List> _render(
   }
 }
 
-// Compare channel gains, independent of the underlying mineral colour.
 int _lit(Uint8List before, Uint8List after, {bool blue = false}) {
   var count = 0;
   for (var i = 0; i < before.length; i += 4) {
@@ -63,8 +62,6 @@ int _lit(Uint8List before, Uint8List after, {bool blue = false}) {
   return count;
 }
 
-// Photograph a partial cut and the separated fragments without the ship,
-// plasma or particles. Only change the sources between columns.
 Future<void> _preview(String path) async {
   final flight = RingFlight();
   final front = flight.cast().target!;
@@ -136,7 +133,6 @@ void main() {
     final idle = await _render(art, flight);
     final powered = await _render(art, flight..thrust = true);
     expect(_lit(idle, powered, blue: true), greaterThan(100));
-    // Keep the jets active. Only switch off their lighting in the control.
     expect(
       await _render(art, flight, dynamicLights: false),
       orderedEquals(idle),
@@ -163,8 +159,6 @@ void main() {
       orderedEquals(idle),
     );
 
-    // Let the cutter excavate a channel. Compare the newly uploaded rock
-    // with shadows disabled and with the laser off at the very same pose.
     flight
       ..advance(.1)
       ..advance(.1);

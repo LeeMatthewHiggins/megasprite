@@ -29,7 +29,6 @@ void main() {
       final car = race.player;
       double lead() => (car.velocity.direction - car.angle) * 180 / math.pi;
 
-      // A tenth-second tap turns the chassis before the velocity follows.
       expect(car.angle * 180 / math.pi, inInclusiveRange(-12, -5));
       race.advance(.1, left);
       expect(lead(), inInclusiveRange(5, 15));
@@ -77,7 +76,6 @@ void main() {
       expect(race.cars[i].position, split.cars[i].position);
       expect(race.cars[i].velocity, split.cars[i].velocity);
     }
-    // The starting grid sits behind the line.
     expect(race.player.laps, 0);
     expect(Course.breakfast.nearest(race.player.position).s, lessThan(150));
     expect(() => race.advance(double.nan, _coast), throwsArgumentError);

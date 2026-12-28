@@ -16,8 +16,7 @@ part 'relief_slices.dart';
 part 'terrain_shadows.dart';
 
 const _pixel = IslandRelief.step;
-// The extra strip keeps the distance field running past the playable map.
-// Even the cape nearest a map edge has room to fade into open water.
+// Extend the distance field past the map so edge capes fade into open water.
 const _rim = 56;
 const _inset = Offset(_rim * 1.0, _rim * 1.0);
 const _width = Island.width ~/ _pixel + 2 * _rim;
@@ -139,8 +138,6 @@ final class Terrain {
         ..drawRawPoints(PointMode.lines, points, _ink)
         ..restore();
     }
-    // Move to the centre of the terrain atlas. Let SpriteStackPainter
-    // rotate its slices so their vertical separation remains screen-up.
     canvas
       ..restore()
       ..translate(Island.width / 2, Island.height / 2)
@@ -168,8 +165,7 @@ final class Terrain {
 
 _Bake _bake(Island island) => _IslandArt(island).draw();
 
-// Fill each scanline between pairs of crossings. The same coastline drives
-// movement and the signed field used to place beaches, reefs and breakers.
+// Movement and the beach distance field must share the same coastline.
 Uint8List _coastline(Island island) {
   final land = Uint8List(_area);
   final crossings = <int>[];
@@ -245,13 +241,11 @@ class _IslandArt {
   final _glints = List.generate(12, (_) => <double>[]);
   late final _grain = List.generate(256 * 256, (_) => _rng.nextDouble() - .5);
 
-  // Reuse one noise tile at several different scales. Low frequencies shape
-  // reefs and meadows. The finest grain breaks up the edges of colour bands.
+  // Reuse one noise tile at several scales for reefs, meadows and fine grain.
   double _noise(int col, int row, int w, int h, {bool tile = false}) {
     final x = tile ? col : col - _rim;
     final y = tile ? row : row - _rim;
-    // Wrap the last cell in each row and column of the open sea back to
-    // its first sample, so the tile repeats without mirrored wave patterns.
+    // Wrap the last row and column to the first for seamless ocean repeats.
     final right = tile && x >= _tile - w ? 1 - _tile ~/ w : 1;
     final down = tile && y >= _tile - h ? 1 - _tile ~/ h : 1;
     final a = ((x / w).floor() + (y / h).floor() * 256) & 0xffff;
@@ -290,8 +284,7 @@ class _IslandArt {
   bool _outside(int x, int y) =>
       x < _rim || y < _rim || x >= _width - _rim || y >= _height - _rim;
 
-  // Blend at the same phase as the repeating ocean shader. Uploading opaque
-  // pixels avoids a dark fringe on web when the island texture is decoded.
+  // Match the ocean phase and upload opaque pixels to avoid a dark web fringe.
   void _blendOcean(Uint8List ocean, int x, int y, double distance) {
     final weight = ((distance - 54) / 28).clamp(0.0, 1.0);
     final src = (y % _tile * _tile + x % _tile) * 4;

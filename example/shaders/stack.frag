@@ -36,21 +36,18 @@ vec4 shadeLayer(vec2 uv, float z) {
   }
   float band = 1.0 - smoothstep(uWidth * 0.4, uWidth + 0.35, abs(d));
   if (uMode < 2.5) {
-    // The interior is transparent, so lower slices can show through.
     float t = z / max(uTop, 1.0);
     vec3 ink = mix(vec3(0.19, 0.32, 1.0), vec3(0.14, 1.0, 0.84), t);
     if (mod(z, 5.0) < 0.5) ink = mix(ink, vec3(0.89, 1.0, 0.99), 0.5);
     float a = 0.48 * band + 0.08 * max(0.0, 1.0 - abs(d) / 4.0);
     return vec4(ink * a, a);
   }
-  // Distance inspection. Coral inside, blue outside, ivory at the edge.
   float a = 1.0 - smoothstep(uSpread - 1.0, uSpread, d);
   vec3 ink = d < 0.0 ? vec3(0.96, 0.28, 0.21) : vec3(0.08, 0.42, 0.99);
   ink *= 0.58 + 0.25 * cos(d * 2.4);
   return vec4(mix(ink, vec3(1.0, 0.98, 0.81), band) * a, a);
 }
 
-// Applied exactly once after all layers have been composited.
 vec4 finishStack(vec4 rgba, vec2 pixel) {
   if (uCrt < 0.5) return rgba;
   float row = mod(floor(pixel.y * 2.0), 3.0);
@@ -67,7 +64,6 @@ void main() {
     float z = uTop - float(i);
     if (z < uBottom || accum.a >= 1.0) break;
     vec2 p = vec2(pixel.x, (pixel.y + (z - uBottom) * uStep) / uPitch);
-    // Undo the view rotation and address the centre of the source pixel.
     vec2 xy = vec2(dot(p, uRotation), dot(p, vec2(-uRotation.y, uRotation.x)))
               + 0.5 * uTile;
     if (min(xy.x, xy.y) < 0.0 || max(xy.x, xy.y) >= uTile) continue;

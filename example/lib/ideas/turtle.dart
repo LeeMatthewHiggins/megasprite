@@ -34,7 +34,6 @@ Uint8List turtleVoxels() {
         }
         if (v < 22) {
           final limb = _limbs(u, side, v);
-          // Connect the bones through the shell at each paddle root.
           if (p == 0 || (limb & 0xff000000) == _bone) p = limb;
         }
         if (p == 0) continue;
@@ -52,8 +51,6 @@ Uint8List turtleVoxels() {
 double _sq(double d) => d * d;
 double _ball(double x, double y, double z) => x * x + y * y + z * z;
 
-// A ring of small marginal plates around two staggered rows of large scutes.
-// Paint a dark seam, a sunlit bevel and an inset band on each one.
 int _scute(double x, double y, double r) {
   final t = x - 55;
   if (r > .82) {
@@ -67,7 +64,6 @@ int _scute(double x, double y, double r) {
     return sector.isEven ? 0xe46920 : 0xf6872a;
   }
 
-  // Compare distances to the two nearest centres in this row and the next.
   final centre = (t / 11).round();
   final side = (t / 11).floor();
   final a = (t - 11 * centre).abs();
@@ -86,7 +82,6 @@ int _scute(double x, double y, double r) {
 }
 
 int _body(double x, double y, double z, double top, double dome, int plate) {
-  // Scapula and hips extend from the spine into the paddle roots.
   if ((x - 36).abs() < 1.8 && y <= 12 && (z - 21.5 + y * .62).abs() < 1.9) {
     return _bone | 0xffefc4;
   }
@@ -107,8 +102,6 @@ int _body(double x, double y, double z, double top, double dome, int plate) {
     return _shell | (joint ? 0xce8838 : 0xffe5a2);
   }
 
-  // A segmented backbone connects the skull to the pelvis. Ribs follow the
-  // underside of the dome, curving slightly towards the tail.
   final vertebra = (x - 30) % 4;
   final spine = top - 5.4;
   if (y < (vertebra < 1 ? 1.25 : 2.5) && (z - spine).abs() < 1.85) {
@@ -127,7 +120,6 @@ int _body(double x, double y, double z, double top, double dome, int plate) {
     return _bone | 0xffedc6;
   }
 
-  // Heart with paired lobes, broad at the front, tapering towards the tail.
   final heart = _ball((x - 43) / 5, (y - 1.5) / 3.5, (z - 14) / 4.7);
   if (heart < 1 && y < 5 - .32 * (x - 43)) {
     return _heart | (heart < .72 ? 0xff4463 : 0xe61f51);
@@ -156,8 +148,6 @@ int _head(double x, double y, double z) {
   final head = _ball((x - 16.5) / 12.5, y / 11.5, (z - 18.5) / 10.5);
   final neck = _ball((x - 27) / 10, y / 7.2, (z - 16) / 6.6);
   if (x < 17 && y > 3) {
-    // Angle both eyes outwards and slightly upwards. Colour the full depth
-    // of each lens so its highlights survive a change of camera angle.
     final u = .78 * (x - 11) + .63 * (y - 8.3);
     final w = .63 * (x - 11) - .78 * (y - 8.3);
     final dz = z - 21.5 + w * .34;
@@ -234,7 +224,6 @@ int _limbs(double x, double y, double z) {
   final half = (front ? 4.25 : 3.4) * math.sqrt(1 - q);
   if ((z - lift).abs() > half) return 0;
 
-  // Paired forearm bones branch out into individual paddle digits.
   if (t < .86 && (z - lift).abs() < 1.15 && half > 2.2) {
     final axis = across.abs();
     final digit =

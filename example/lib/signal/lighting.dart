@@ -43,8 +43,7 @@ class _Lamp {
   final bool explosion;
 }
 
-// A separate shader for each recorded draw keeps sampler bindings stable
-// until Flutter submits the picture, including on CanvasKit.
+// Separate shaders preserve per-draw sampler bindings until CanvasKit submits.
 class _Pass {
   _Pass(this._program);
 

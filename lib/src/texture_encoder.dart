@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:megasprite/src/cell_binner.dart';
 import 'package:megasprite/src/config.dart';
 import 'package:megasprite/src/sprite.dart';
@@ -203,7 +204,6 @@ final class _PositionWriter {
   final Uint32List words;
   SpriteTextureLayout layout = SpriteTextureLayout.full;
 
-  // Only the general multi-cell traversal needs to retain these fields.
   double left = 0;
   double top = 0;
   double width = 0;
@@ -211,7 +211,6 @@ final class _PositionWriter {
   Rect source = Rect.zero;
   bool rotated = false;
 
-  // Cache the tear-off once for the multi-cell path.
   late final SpriteCellWriter writeCell = _writeCell;
 
   void _writeCell(int cell, int slot, int originX, int originY) => write(
@@ -240,25 +239,40 @@ final class _PositionWriter {
     final x = (dx + offset).toInt().clamp(0, 255);
     final y = (dy + offset).toInt().clamp(0, 255);
     final step = layout.slotRows;
-    final base = cell + _stride * (1 + slot * step);
+    final base = cell + _stride * layout.rowsFor(slot);
     if (step == 1) {
       words[base] = _nativeWord(
         x | (y << 8) | (src.left.toInt() << 16) | (src.top.toInt() << 24),
       );
-      return;
+    } else {
+      final size = ((w.toInt() & 0xff) << 16) | ((h.toInt() & 0xff) << 24);
+      words[base] = _nativeWord(size | x | (y << 8));
+      words[base + _stride] = _nativeWord(
+        (src.left.toInt() & 0xffff) | ((src.top.toInt() & 0xffff) << 16),
+      );
+      if (step == 3) {
+        const mask = MegaSpriteConfig.maxAtlasDimension;
+        words[base + 2 * _stride] = _nativeWord(
+          (src.width.toInt() & mask) |
+              (rotated ? MegaSpriteConfig.rotationBitMask << 8 : 0) |
+              ((src.height.toInt() & mask) << 16),
+        );
+      }
     }
-    final size = ((w.toInt() & 0xff) << 16) | ((h.toInt() & 0xff) << 24);
-    words[base] = _nativeWord(size | x | (y << 8));
-    words[base + _stride] = _nativeWord(
-      (src.left.toInt() & 0xffff) | ((src.top.toInt() & 0xffff) << 16),
-    );
-    if (step == 2) return;
-    const mask = MegaSpriteConfig.maxAtlasDimension;
-    words[base + 2 * _stride] = _nativeWord(
-      (src.width.toInt() & mask) |
-          (rotated ? MegaSpriteConfig.rotationBitMask << 8 : 0) |
-          ((src.height.toInt() & mask) << 16),
-    );
+    if (kIsWeb) _makeOpaque(base, step);
+  }
+
+  // Browser image uploads can premultiply RGB by the fourth data byte.
+  // Store those bytes together as RGB in one extra texel for this slot.
+  void _makeOpaque(int base, int step) {
+    var extra = 0xff000000;
+    for (var row = 0; row < step; row++) {
+      final i = base + row * _stride;
+      final rgba = _nativeWord(words[i]);
+      extra |= (rgba >>> 24) << (row * 8);
+      words[i] = _nativeWord(rgba | 0xff000000);
+    }
+    words[base + step * _stride] = _nativeWord(extra);
   }
 }
 

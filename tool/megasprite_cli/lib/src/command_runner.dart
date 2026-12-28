@@ -1,23 +1,18 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:cli_completion/cli_completion.dart';
 import 'package:mason_logger/mason_logger.dart';
+import 'package:megasprite_cli/src/cli_failure.dart';
 import 'package:megasprite_cli/src/commands/commands.dart';
 import 'package:megasprite_cli/src/version.dart';
 
 const executableName = 'megasprite';
-const packageName = 'megasprite_cli';
-const description = 'Pure Dart CLI for building megasprite sprite atlases.';
+const description = 'Build and verify sprite atlases and generate Dart IDs.';
 
-/// {@template megasprite_cli_command_runner}
-/// A [CommandRunner] for the CLI.
-///
-/// ```bash
-/// $ megasprite --version
-/// ```
-/// {@endtemplate}
 class MegaspriteCliCommandRunner extends CompletionCommandRunner<int> {
-  /// {@macro megasprite_cli_command_runner}
   MegaspriteCliCommandRunner({Logger? logger})
       : _logger = logger ?? Logger(),
         super(executableName, description) {
@@ -34,6 +29,10 @@ class MegaspriteCliCommandRunner extends CompletionCommandRunner<int> {
       );
 
     addCommand(CreateCommand(logger: _logger));
+    addCommand(DescribeCommand(_logger));
+    addCommand(InspectCommand(_logger));
+    addCommand(ValidateCommand(_logger));
+    addCommand(GenerateCommand(_logger));
   }
 
   @override
@@ -49,38 +48,47 @@ class MegaspriteCliCommandRunner extends CompletionCommandRunner<int> {
         _logger.level = Level.verbose;
       }
       return await runCommand(topLevelResults) ?? ExitCode.success.code;
-    } on FormatException catch (e, stackTrace) {
-      // On format errors, show the commands error message, root usage and
-      // exit with an error code
-      _logger
-        ..err(e.message)
-        ..err('$stackTrace')
-        ..info('')
-        ..info(usage);
-      return ExitCode.usage.code;
+    } on CliFailure catch (e) {
+      return _failure(args, e.code, e.message);
+    } on FileSystemException catch (e) {
+      return _failure(args, ExitCode.ioError, e.toString());
+    } on FormatException catch (e) {
+      return _failure(args, ExitCode.usage, e.message, help: usage);
     } on UsageException catch (e) {
-      // On usage errors, show the commands usage message and
-      // exit with an error code
-      _logger
-        ..err(e.message)
-        ..info('')
-        ..info(e.usage);
-      return ExitCode.usage.code;
+      return _failure(args, ExitCode.usage, e.message, help: e.usage);
     }
+  }
+
+  int _failure(
+    Iterable<String> args,
+    ExitCode code,
+    String message, {
+    String? help,
+  }) {
+    // Parsing may have failed before ArgResults existed.
+    if (args.contains('--json')) {
+      _logger.err(
+        jsonEncode({'error': message, 'exitCode': code.code}),
+        style: (line) => line,
+      );
+    } else {
+      _logger.err(message);
+      if (help != null) _logger.info(help);
+    }
+    return code.code;
   }
 
   @override
   Future<int?> runCommand(ArgResults topLevelResults) async {
-    // Fast track completion command
     if (topLevelResults.command?.name == 'completion') {
       await super.runCommand(topLevelResults);
       return ExitCode.success.code;
     }
 
-    // A successful JSON export reserves stdout for the summary, even when
-    // callers pass --verbose globally.
     final command = topLevelResults.command;
-    if (command?.name != 'create' || command?['json'] != true) {
+    if (command == null ||
+        !command.options.contains('json') ||
+        !command.flag('json')) {
       _logArguments(topLevelResults);
     }
 

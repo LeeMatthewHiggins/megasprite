@@ -108,8 +108,6 @@ void main() {
     expect(flight.velocity.dx, greaterThan(0));
     expect(flight.velocity.dy, 0);
 
-    // Aiming up via a wrapped angle takes the short turn. Rotating the
-    // hull while the engines are off must not bend the flight path.
     final start = flight.position;
     final coast = flight.velocity;
     flight
@@ -245,7 +243,6 @@ void main() {
     final boulder = Boulder(Rock.generate(9, 32), Offset.zero);
     flight.rocks.add(boulder);
     for (final sign in [-1.0, 1.0]) {
-      // Start on perpendicular radii so there is no contact between bodies.
       final edge = dock.dy + sign * beltWidth;
       boulder
         ..position = Offset(edge - sign * boulder.radius, 0)

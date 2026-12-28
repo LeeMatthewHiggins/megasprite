@@ -1,7 +1,6 @@
 part of 'island.dart';
 
-// Keep the parser and its source spans out of the terrain bake isolate.
-// A validated map contains only immutable Dart lists, points and props.
+// Keep the parser and source spans out of the terrain bake isolate.
 final class _MapReader {
   _MapReader(this.file, String text, Set<String> keys) {
     final Object? data = loadYaml(text, sourceUrl: Uri.parse(file));

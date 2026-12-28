@@ -1,7 +1,9 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:megasprite/src/texture_layout.dart';
 
 // Quadrant colors in reading order. Both origin coordinates vary in the atlas.
 const _rgb = {'R': 0xff0000, 'G': 0x00ff00, 'B': 0x0000ff, 'Y': 0xffff00};
@@ -51,7 +53,7 @@ int _pixel(Rect rect, String colors, int x, int y) {
   return (_rgb[colors[row + column]]! << 8) | 0xff;
 }
 
-Future<void> _verify(Picture picture, int tick) async {
+Future<void> _verify(Picture picture, int tick, {bool previous = false}) async {
   final frame = _frames[tick];
   // Undo the clockwise packing of tile A. Its logical rows are GY and RB.
   final rightColors = frame.rotate ? 'GYRB' : frame.right.colors;
@@ -70,7 +72,8 @@ Future<void> _verify(Picture picture, int tick) async {
         final actual = rgba.getUint32(4 * (y * image.width + x));
         if (actual != expected) {
           fail(
-            'Frame $tick at ($x, $y) expected RGBA ${expected.toRadixString(16)}, '
+            '${previous ? "Previous" : "Current"} frame $tick at ($x, $y) '
+            'expected RGBA ${expected.toRadixString(16)}, '
             'got ${actual.toRadixString(16)}',
           );
         }
@@ -88,7 +91,7 @@ void main() {
     final atlas = await _atlas();
     addTearDown(atlas.dispose);
     final program =
-        await FragmentProgram.fromAsset('shaders/sprite_shader.frag');
+        await FragmentProgram.fromAsset(SpriteTextureLayout.shaderAsset);
     final shader = program.fragmentShader();
     addTearDown(shader.dispose);
     final batch = SpriteBatch(2);
@@ -140,11 +143,16 @@ void main() {
         );
 
       // The new layout is already encoded, but this paint still uses the
-      // previous texture. Read both pictures after the shader is rebound.
+      // previous texture. Skwasm recordings share mutable shader uniforms.
       final previous = record(tick == 0 ? null : tick - 1);
       await painter.pendingUpload;
+      if (kIsWeb && tick > 0) {
+        await _verify(previous, tick - 1, previous: true);
+      }
       final current = record(tick);
-      if (tick > 0) await _verify(previous, tick - 1);
+      if (!kIsWeb && tick > 0) {
+        await _verify(previous, tick - 1, previous: true);
+      }
       await _verify(current, tick);
     }
   });

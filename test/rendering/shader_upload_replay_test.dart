@@ -2,8 +2,10 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:megasprite/src/texture_layout.dart';
 
 const _red = Rect.fromLTWH(0, 0, 8, 8);
 const _blue = Rect.fromLTWH(8, 0, 8, 8);
@@ -26,7 +28,7 @@ void main() {
     picture.dispose();
     addTearDown(atlas.dispose);
     final program =
-        await FragmentProgram.fromAsset('shaders/sprite_shader.frag');
+        await FragmentProgram.fromAsset(SpriteTextureLayout.shaderAsset);
     final shader = program.fragmentShader();
     addTearDown(shader.dispose);
 
@@ -62,7 +64,6 @@ void main() {
         ..clear()
         ..add(const Sprite(rect: Rect.fromLTWH(-8, 0, 8, 8), sourceRect: _red));
       if (peak > 0) {
-        // Cross a cell corner. Also toggle a clipped marker in the last cell.
         sprites
           ..add(
             Sprite(
@@ -100,8 +101,9 @@ void main() {
         final metrics = draws.single.$2;
         expect(metrics.coverage!.peakRequestedPerCell, peak);
         expect(metrics.positionTextureWidth, 20);
-        expect(metrics.positionTextureHeight, 1 + 3 * peak);
-        expect(metrics.uploadBytes, 80 * (1 + 3 * peak));
+        final height = 1 + (kIsWeb ? 4 : 3) * peak;
+        expect(metrics.positionTextureHeight, height);
+        expect(metrics.uploadBytes, 80 * height);
         await _verify(frame, sprites, metrics, tick);
       } finally {
         frame.dispose();

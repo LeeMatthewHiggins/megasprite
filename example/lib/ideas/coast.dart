@@ -93,7 +93,6 @@ void paintCoast(
 
   if (frost > 0) _aurora(canvas, w, horizon, time, frost);
 
-  // A repeatable sky with twinkling stars.
   for (var i = 1; i <= 52; i++) {
     final x = (i * .618034 % 1) * w;
     final y = (.03 + (i * i * .1777 % 1) * .77) * horizon;
@@ -119,7 +118,6 @@ void paintCoast(
   paint.shader = null;
   halo.dispose();
 
-  // Pixel crescent, with a cool rim along the dark limb.
   const crescent = [
     (0, -7, 3),
     (-2, -6, 4),
@@ -141,7 +139,6 @@ void paintCoast(
     block(moon.dx + x, moon.dy + y, n - 1, 1, const Color(0xfffff3cf));
   }
 
-  // Stagger the scudding clouds a pixel at a time.
   void cloud(double x, double y, double k) {
     final body = mix(0x60604577, 0x7021335d, 0x30293967);
     final edge = mix(0x9bffba9e, 0x503977a5, 0x337c87cd);
@@ -235,7 +232,6 @@ void paintCoast(
     block(w * x, horizon + y * .7, 1, 2, const Color(0x59ffc180));
   }
 
-  // Reflection breaks into longer streaks as the waves approach the viewer.
   final tint = mix(0xffffdcaa, 0xff8cdeff);
   for (var i = 1; i < 29; i++) {
     final depth = i * i / 841;
@@ -296,7 +292,6 @@ void paintCoast(
   shade.dispose();
 }
 
-// A soft band along the bottom and long streaks fading up into the sky.
 void _aurora(Canvas canvas, double w, double h, double time, double frost) {
   const steps = 108;
   final points = Float32List((steps + 1) * 4);
@@ -329,7 +324,6 @@ void _aurora(Canvas canvas, double w, double h, double time, double frost) {
       colors[2 * i + 1] = (alpha.round() << 24) | rgb;
     }
     drawStrip();
-    // Keep the same coloured edge and taper to transparent just below it.
     for (var i = 0; i <= steps; i++) {
       points[4 * i] = points[4 * i + 2];
       points[4 * i + 1] = points[4 * i + 3] + h * .08;

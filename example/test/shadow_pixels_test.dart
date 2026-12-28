@@ -27,7 +27,6 @@ Future<Uint8List> _render(LightVolume volume, Scene scene) async {
 int _brightness(Uint8List pixels, int i) =>
     pixels[i] + pixels[i + 1] + pixels[i + 2];
 
-/// Count meaningful lighting changes while checking the same geometry is drawn.
 int _brighter(Uint8List before, Uint8List after) {
   var count = 0;
   for (var i = 0; i < before.length; i += 4) {

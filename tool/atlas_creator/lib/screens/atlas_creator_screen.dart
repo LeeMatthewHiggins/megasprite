@@ -14,13 +14,7 @@ import 'package:atlas_creator/widgets/sprite_sheet_prompt_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:megasprite/megasprite.dart';
 
-/// Applies a vertical drag delta to the animation panel's height, clamped
-/// between [minHeight] and [maxHeight].
-///
-/// Dragging the resize handle up (negative [deltaY]) grows the panel;
-/// dragging down shrinks it. Guards against [maxHeight] dropping below
-/// [minHeight] (e.g. a very short window), which would otherwise make
-/// `clamp` throw.
+// A short viewport can push the upper limit below the minimum.
 double clampAnimationPanelHeight({
   required double current,
   required double deltaY,

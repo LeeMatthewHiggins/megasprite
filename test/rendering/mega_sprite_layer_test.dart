@@ -63,6 +63,34 @@ void main() {
   const red = 0xff0000ff;
   const blue = 0x0000ffff;
 
+  testWidgets('large atlas draws keep order across a partial final batch',
+      (tester) async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawColor(const Color(0xffff0000), BlendMode.src)
+      ..drawRect(
+        const Rect.fromLTWH(1, 0, 1, 1),
+        Paint()..color = const Color(0xff0000ff),
+      );
+    final picture = recorder.endRecording();
+    final atlas = SpriteAtlas(image: picture.toImageSync(2, 1));
+    picture.dispose();
+    addTearDown(atlas.dispose);
+    const last = Sprite(
+      rect: Rect.fromLTWH(1, 0, 1, 1),
+      sourceRect: Rect.fromLTWH(1, 0, 1, 1),
+    );
+    final sprites = [
+      _left,
+      ...List.filled(2047, _right),
+      const Sprite(rect: Rect.zero, sourceRect: Rect.zero),
+      last,
+    ];
+    await tester.pumpWidget(_scene(atlas, sprites));
+    await _expectPixels(tester, red, blue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('rebuilds see edits and release replaced handles',
       (tester) async {
     final first = _atlas(const Color(0xffff0000));

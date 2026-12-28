@@ -33,7 +33,6 @@ int _covered(Uint8List pixels) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // The temple has its own renderer and separate shadow tests.
   final effects = Idea.values.where((idea) => idea.subject != Subject.temple);
   final renderers = <Subject, IdeaRenderer>{};
   setUpAll(() async {

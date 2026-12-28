@@ -1,147 +1,117 @@
-# megasprite_cli
+# MegaSprite atlas CLI
 
-Pure Dart CLI for building megasprite sprite atlases from the terminal —
-ideal for build scripts, CI, and AI agents. It shares the exact build
-pipeline (`AtlasPipeline` from `package:megasprite/megasprite_atlas.dart`)
-used by the atlas creator UI, so output is identical to a GUI export.
+Pack artwork, inspect frames and generate Dart constants using the same atlas pipeline as [Atlas Creator](../atlas_creator/README.md). The commands run on the Dart VM. Flutter resolves the package dependencies.
 
-## Setup
+## Try it on the included artwork
 
-The CLI runs on the plain Dart VM, but dependency resolution needs the
-Flutter SDK on the machine (the `megasprite` package depends on Flutter).
+Run these commands from this directory. Outputs stay in `build/`.
 
 ```sh
-cd tool/megasprite_cli
 flutter pub get
-
-# run in place
-dart run bin/megasprite.dart --help
-
-# or activate globally
-dart pub global activate --source path .
-megasprite --help
+dart run bin/megasprite.dart describe --json
+dart run bin/megasprite.dart create -i ../../example/assets -o build/game.zip --json
+dart run bin/megasprite.dart inspect -i build/game.zip --summary --json
+dart run bin/megasprite.dart validate -i build/game.zip --require-sprite stacks --json
+dart run bin/megasprite.dart generate -i build/game.zip -o build/game_atlas.g.dart --asset-path assets/game.zip --json
+dart run bin/megasprite.dart generate -i build/game.zip -o build/game_atlas.g.dart --asset-path assets/game.zip --check --json
 ```
 
-## Building an atlas
+For another project, set `cli=/path/to/megasprite/tool/megasprite_cli/bin/megasprite.dart` after resolving dependencies here. Run `dart "$cli"` from the project directory. All relative paths use that directory. The CLI is part of the checkout. It adds no dependency to your app.
+
+## Build for a Flutter app
+
+Suppose `art/hero.png` and `art/coin.png` are the two source files in the app. Run the following commands from its root.
 
 ```sh
-# zip output (atlas.json + atlas_0.png inside), loadable by ZipAtlasLoader
-megasprite create --input assets/sprites --output build/atlas.zip
-
-# directory output (game.json + game_0.png)
-megasprite create -i assets/sprites -o build/atlas -n game
+dart "$cli" create -i art -o assets/game.zip
+dart "$cli" inspect -i assets/game.zip --json
+dart "$cli" validate -i assets/game.zip --require-sprite hero --require-sprite coin
+dart "$cli" generate -i assets/game.zip -o lib/game_atlas.g.dart --asset-path assets/game.zip
 ```
 
-Every image (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`) under
-`--input` is included recursively. Sprite identifiers are the file paths
-relative to the input directory with the extension stripped, e.g.
-`assets/sprites/hero/walk_0.png` becomes `hero/walk_0`. Pass
-`--keep-extensions` to keep extensions in identifiers.
+Register `assets/game.zip` under `flutter.assets` in `pubspec.yaml`. The generated `assetPath` is a bundle key. Generation does not copy assets or edit your manifest. Load the ZIP once and keep the pages alive while their widgets are mounted.
 
-`--input` and `--sprite-sheet` (below) can be used together or alone —
-at least one is required.
+```dart
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:megasprite/megasprite.dart';
 
-### Options
+import 'game_atlas.g.dart';
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `-i, --input` | – | Directory of source images, scanned recursively |
-| `-o, --output` | required | `.zip` file path or output directory |
-| `-n, --base-name` | `atlas` | Base name for descriptor and page images |
-| `-f, --format` | `minimal-json` | `minimal-json`, `texture-packer`, or `yaml` |
-| `-s, --max-size` | `4096` | Page size: `512`, `1024`, `2048`, `4096`, `8192` |
-| `-p, --padding` | `1` | Pixels of padding around each sprite (0-16) |
-| `-t, --trim-tolerance` | `0` | Alpha threshold for trimming (0-128) |
-| `-a, --algorithm` | `bssf` | Packing: `bssf`, `baf`, or `shelf` |
-| `--scale` | `100` | Scale percent applied before packing |
-| `--animations` | – | Animation manifest JSON file |
-| `--sprite-sheet` | – | Sprite sheet image to slice into a grid |
-| `--sheet-columns` | – | Grid columns (required with `--sprite-sheet`) |
-| `--sheet-rows` | – | Grid rows (required with `--sprite-sheet`) |
-| `--sheet-name` | file name | Identifier prefix for sliced sprites |
-| `--sheet-fps` | `12` | Frame rate from 1 to 1,000 for the sheet's auto-created animation |
-| `--sheet-loop` | `forward` | Loop mode for the sheet's auto-created animation |
-| `--[no-]sheet-skip-empty` | on | Skip fully transparent cells when slicing |
-| `--[no-]sheet-animation` | on | Auto-create an animation from the sliced frames |
-| `--[no-]rotation` | on | Allow 90° rotation for tighter packing |
-| `--keep-extensions` | off | Keep file extensions in identifiers |
-| `--json` | off | Print a machine readable summary |
+Future<ZipAtlasPages> loadGame() async {
+  final data = await rootBundle.load(GameAtlas.assetPath);
+  return ZipAtlasLoader().loadPages(
+    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+  );
+}
+
+Widget hero(ZipAtlasPages pages) {
+  final frame = pages.sprites[GameAtlasSprites.hero]!;
+  return MegaSpriteLayer(
+    atlas: pages.atlases[frame.pageIndex],
+    sprites: [frame.sprite.copyWithPosition(8, 16)],
+    size: const Size(320, 180),
+  );
+}
+```
+
+Call `pages.dispose()` after removing all consumers. See [rendering recipes](../../doc/recipes.md) for animations and multiple pages.
+
+## Command reference
+
+| Command | Use it to |
+| --- | --- |
+| `describe --json` | Discover the installed commands, options, defaults, allowed values and exit codes. |
+| `create` | Pack a directory, a sprite sheet or both. Write a ZIP or an unpacked directory. Existing pack outputs are replaced. |
+| `inspect` | List pages, frame rectangles, trim offsets and animation timing. Use `--summary` to skip frame and animation details. |
+| `validate` | Check decoded images, frame bounds and animation references. Repeat `--require-sprite` and `--require-animation` for exact, case-sensitive IDs. |
+| `generate` | Write a Dart file with constants, sorted ID lists and a zero-based page lookup. Choose a prefix with `--class-name`, such as `MenuAtlas`. |
+
+Inspection, validation and code generation take a trusted ZIP, a JSON file with its page images or a directory containing one top-level JSON file. Use MegaSprite minimal JSON or its TexturePacker format. YAML is export-only.
+
+`GameAtlasSprites` and `GameAtlasAnimations` hold string constants. Names use lower camel case with deterministic suffixes for collisions. Each original ID is preserved as the value. `GameAtlas.spriteIds`, `GameAtlas.animationIds` and `GameAtlas.pageBySprite` cover the full atlas.
+
+Generation refuses existing files by default. Use `--force` for an existing generated file and `--check` to compare without writing. Use the same class name and asset path in CI. A change to pixel content alone can leave the IDs unchanged. Validate the archive and test rendering as well.
+
+## Packing options
+
+Run `dart "$cli" create --help` for all options. Put outputs outside the source directory. A path such as `art/hero/walk_0.png` produces `hero/walk_0` with `-i art`. Pass `--keep-extensions` to retain the extension. Hidden paths are skipped.
 
 ### Sprite sheets
 
-Slice a sprite sheet (a strip or grid of frames in one image) directly,
-without pre-splitting it into separate files:
-
 ```sh
-megasprite create --sprite-sheet assets/hero_walk.png \
-    --sheet-columns 6 --sheet-rows 1 \
-    -o build/atlas.zip
+dart "$cli" create --sprite-sheet art/walk.png --sheet-columns 6 --sheet-rows 1 -o assets/walk.zip
+dart "$cli" validate -i assets/walk.zip --require-animation walk --require-sprite walk/0_0
 ```
 
-- Cells are sliced left-to-right, top-to-bottom into
-  `<sheet-name>/<row>_<column>` sprites (e.g. `hero_walk/0_0`), where
-  `sheet-name` defaults to the file name without its extension.
-- Cell size is the image dimensions divided by the grid, rounded down;
-  any remainder pixels on the right/bottom edges are discarded.
-- Fully transparent cells are skipped by default
-  (`--no-sheet-skip-empty` to keep them).
-- Unless `--no-sheet-animation` is passed, an animation is created from
-  all sliced frames in row-major order, using `--sheet-fps`/
-  `--sheet-loop`. The animation name is `sheet-name` with any folder
-  prefix stripped (e.g. `--sheet-name hero/walk` slices sprites under
-  `hero/walk/...` but names the animation `walk`).
-- Combine with `--input` to add loose sprites (icons, tiles) alongside a
-  sliced sheet in the same atlas; sprite sheet cells cannot collide with
-  `--input`-derived identifiers.
-- Combine with `--animations` for finer control (per-frame durations,
-  multiple animations from the same sheet via glob patterns like
-  `"hero_walk/0_*"`) instead of the single auto-created animation.
+The slicer reads rows from left to right. It discards partial edge cells and skips transparent frames unless you use `--no-sheet-skip-empty`. The first frame above is `walk/0_0`. Use `--sheet-name hero/walk` for `hero/walk/0_0`. The animation name remains `walk`. Set `--sheet-fps` and `--sheet-loop` to control playback or `--no-sheet-animation` to define your own sequence.
 
-### Animations
+### Animation manifest
 
-Define animations in a manifest file and pass it with `--animations`:
+Pass a JSON file with `--animations`. An asterisk matches IDs in natural order, so `walk_2` comes before `walk_10`. Durations are milliseconds. The default is 12 frames per second with a forward loop.
 
 ```json
 {
-  "walk": {
-    "frames": ["hero/walk_*"],
-    "frameRate": 8,
-    "loop": "pingPong"
-  },
+  "walk": {"frames": ["hero/walk_*"], "frameRate": 8, "loop": "pingPong"},
   "attack": {
-    "frames": [
-      {"sprite": "hero/attack_0", "duration": 80},
-      "hero/attack_1"
-    ],
+    "frames": [{"sprite": "hero/attack_0", "duration": 80}, "hero/attack_1"],
     "loop": "once"
   }
 }
 ```
 
-- Frames are sprite identifiers, objects with a per-frame `duration`
-  (milliseconds), or `*` glob patterns expanded in natural sort order
-  (`walk_2` before `walk_10`).
-- `frameRate` defaults to 12; `loop` is one of `forward`, `reverse`,
-  `pingPong`, `once` (default `forward`).
-- Unknown sprite references fail the build with exit code 65.
+## Automation
 
-### Machine readable output
+Append `--json` to a command for one JSON value on stdout. On failure, stdout is empty and stderr contains `{"error":"…","exitCode":65}` with the actual message and code. Check the process status before reading the result.
 
-`--json` prints a single JSON line on success. It skips progress indicators,
-sheet summaries and verbose argument logs so scripts can parse stdout directly.
-
-```json
-{"pages":1,"sprites":5,"uniqueSprites":4,"duplicates":1,
- "animations":["walk"],"efficiencyPercent":1.88,
- "outputs":["build/atlas.zip"]}
-```
-
-### Exit codes
-
-| Code | Meaning |
+| Exit | Meaning |
 | --- | --- |
 | 0 | Success |
-| 64 | Usage error (bad flags, missing input, identifier collision) |
-| 65 | Data error (invalid animation manifest, undecodable sprite sheet, or grid that doesn't fit it) |
-| 66 | No input images found |
-| 70 | Build failure (undecodable image, sprite too large for page) |
+| 64 | Missing or invalid argument |
+| 65 | Invalid atlas, missing required ID or stale bindings |
+| 66 | No input images or missing atlas |
+| 70 | Packing failed |
+| 73 | Refused to replace a file |
+| 74 | File system error |
+
+See the [agent skill](../../skills/megasprite/SKILL.md) for the complete workflow.

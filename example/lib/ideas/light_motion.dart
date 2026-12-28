@@ -69,8 +69,7 @@ class _Path {
   LocalLamp at(int tick) => cells[((tick + phase) ~/ stride) % cells.length];
 }
 
-// Sample the integer perimeter once. Every consecutive pair differs by at
-// most one cell along each axis, including the wraparound step.
+// Allow one cell per axis between steps, including wraparound.
 final _rings = [
   for (final (radius, steps) in const [(1, 8), (2, 12), (3, 16), (4, 24)])
     for (final direction in [1, -1])
@@ -120,8 +119,7 @@ List<LocalLamp> _orbit(LocalLamp site, Uint8List voxels, math.Random random) {
   final start = 1 + random.nextInt(3);
   final direction = random.nextInt(2);
   final cells = <LocalLamp>[];
-  // Prefer larger loops. Try all three axial planes before shrinking the
-  // radius. In tight corners also permit a small shift of the orbit centre.
+  // Try every plane before shrinking. Offsets help in tight corners.
   for (final (dx, dy, dz) in _shifts) {
     for (var r = start; r >= 0; r--) {
       final ring = _rings[2 * r + direction];
@@ -147,8 +145,7 @@ List<LocalLamp> _orbit(LocalLamp site, Uint8List voxels, math.Random random) {
   throw StateError('No clear lantern orbit near $site');
 }
 
-// Keep sources in clear air with a direct line to a nearby receiver inside
-// the ten-voxel falloff. This setup work never runs in the animation loop.
+// Each source needs clear air and a visible receiver within ten voxels.
 bool _nearSurface(Uint8List voxels, int x, int y, int z) {
   const row = 96 * 4;
   const plane = 96 * row;

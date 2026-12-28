@@ -15,7 +15,6 @@ void _expectPoint(Offset actual, Offset expected) {
   expect(actual.dy, closeTo(expected.dy, _epsilon));
 }
 
-// A 12 by 12 plateau centred on (720, 450). Each texel spans two map units.
 IslandRelief _plateau(int layer) {
   const width = IslandRelief.width;
   final heights = Uint8List(width * IslandRelief.height);

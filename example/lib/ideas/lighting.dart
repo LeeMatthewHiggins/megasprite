@@ -104,8 +104,7 @@ class _MovingMap {
                 intact: intact,
               );
 
-  // Texture handles are borrowed for the lifetime of the island. Do not
-  // allocate receiver indices, per-light caches or mutable atlas copies.
+  // Shared islands borrow textures and need no private caches.
   _MovingMap.shared(IslandTemplate template, int generation)
       : count = template._count,
         mode = LightMode.tiled,
@@ -163,7 +162,7 @@ class _MovingMap {
   }
 
   Uint8List? evaluate(Uint8List surface, int tick) {
-    if (count == 0) return null; // Live lamps only, no local map to update.
+    if (count == 0) return null;
     final lamps = motion.at(tick);
     final sparse = tiles;
     if (sparse != null) {
@@ -211,7 +210,6 @@ class IslandTemplate {
   final LightMotion _motion;
   final Image _colour;
   final Image _lookup;
-  // Intact surface, heights, then one compact light texture per phase.
   final List<Image> _cycle;
   final IntactShadows? _intact;
 
@@ -546,7 +544,6 @@ class LightVolume {
     LightVolume? volume;
     try {
       if (template != null) {
-        // Acquire both handles before yielding to another grid update.
         images.add(template._colour.clone());
         map!.lookup = template._lookup.clone();
       } else {
@@ -664,8 +661,7 @@ class LightVolume {
           ..editUs = timer.elapsedMicroseconds;
       }
       if (map.editedVoxels > 0) {
-        // Decode geometry while the workers trace the edited shadow field.
-        // Time the interval from the first decode through atomic publication.
+        // Time image decoding and concurrent shadow tracing together.
         timer.reset();
         await _publishEdit(map, tick, parallel);
       } else {
@@ -703,8 +699,7 @@ class LightVolume {
       }
     } on Object {
       if (_disposed) return;
-      // No partial image set was bound. Roll the CPU state back too, so a
-      // retried upload or later animation uses the last published geometry.
+      // Keep CPU geometry in sync with the last published textures on failure.
       if (history != null) {
         map
           ..syncWorkers = true
@@ -716,8 +711,7 @@ class LightVolume {
     }
   }
 
-  // Keep the shared maps bound until the entire edited frame is ready.
-  // Failed uploads discard only the new CPU state and any decoded images.
+  // Keep shared maps bound until the edited frame is complete.
   Future<void> _fork(
     IslandTemplate template,
     _MovingMap previous,
@@ -743,7 +737,6 @@ class LightVolume {
     }
   }
 
-  // A full undo releases all private textures and sparse shadow data.
   void _restore(IslandTemplate template, _MovingMap previous, int tick) {
     final timer = Stopwatch()..start();
     final old = [_images[1], _images[2], previous.image!];
@@ -850,8 +843,7 @@ class LightVolume {
 
   /// Use the same occupancy samples as the shadow shader for picking.
   Cut? pick(Projection view, Offset position, double radius) {
-    // Match firstSurface in first_surface.glsl. Traverse the three sets of grid
-    // boundaries, including the near face of each slice.
+    // Match firstSurface in first_surface.glsl, including slice near faces.
     const top = 39.999;
     final p = view.unproject(position, top - .5);
     final slope = -view.lift / view.pitch;
@@ -899,8 +891,7 @@ class LightVolume {
 
   /// Render only the visible surface into the given view.
   void draw(Canvas canvas, Scene scene, Projection view) {
-    // Keep the analytic path compiled independently. The two programs have
-    // identical uniforms and share all texture handles, including cut edits.
+    // Both programs share uniforms and texture handles, including cut edits.
     final trace =
         scene.pbr && scene.traceReflections && !scene.inspectingMaterial;
     final program = trace ? _reflections : _primary;
@@ -981,8 +972,7 @@ class LightVolume {
     }
   }
 
-  // Diagnostic overlay. Use the published tick even during an upload.
-  // Group by tint to keep thousands of point markers to six draw calls.
+  // Group the published tick by tint for six overlay draw calls.
   void _drawSources(Canvas canvas, Projection view, _MovingMap map) {
     final groups = <int, List<Offset>>{};
     for (final lamp in map.motion.at(map.tick)) {

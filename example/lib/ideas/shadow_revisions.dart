@@ -28,8 +28,7 @@ class ShadowRevisions {
   final _start = Uint8List(_paddedRows);
   final _end = Uint8List(_paddedRows);
 
-  // Pairs of destination row offset and X reach. Pad Y and Z so the inner
-  // loop can stamp the same stencil at the centre and edges of the volume.
+  // Pad Y and Z so the same row stencil works at volume edges.
   static final _stencil = Uint16List.fromList([
     for (var dz = -_reach; dz <= _reach; dz++)
       for (var dy = -_reach; dy <= _reach; dy++)

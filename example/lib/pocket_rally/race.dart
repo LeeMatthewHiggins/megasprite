@@ -28,8 +28,6 @@ Offset _right(Offset a) => Offset(-a.dy, a.dx);
 double _dot(Offset a, Offset b) => a.dx * b.dx + a.dy * b.dy;
 double _cross(Offset a, Offset b) => a.dx * b.dy - a.dy * b.dx;
 
-// Mass ratios, governed speeds and lateral acceleration in table units.
-// The truck and buggy lose less traction beyond the painted line.
 const _specs = [
   (mass: 1.0, top: 547.0, power: 550.0, grip: 1830.0, rough: .55, drift: 1.0),
   (mass: .85, top: 595.0, power: 565.0, grip: 2060.0, rough: .40, drift: .78),
@@ -123,7 +121,6 @@ class Race {
       final body = Racer._(model, course.at(s) + offset, direction.direction);
       world.createEntity([body, _Driver(grid, s)]);
     }
-    // The HUD keeps starting-grid order, even as race positions change.
     world.flushEntityQueues();
     cars = List.unmodifiable(world.column<Racer>().values);
     _drivers = List.unmodifiable(world.column<_Driver>().values);
@@ -219,13 +216,10 @@ class _Drive extends System {
     final coast = pedal == 0 ? 57.0 : 9.0;
     final resistance = math.min(coast, u.abs() / _step) * u.sign;
 
-    // Single-track model. Resolve velocity at each axle in its tyre frame.
-    // Front tyres follow steer angle, rear slip is independent of the front.
+    // Resolve each axle in its own tyre frame. Only the front wheels steer.
     final frontSlip = (v + car._yaw * _axle) * c - u * s;
     final rearSlip = v - car._yaw * _axle;
-    // Under power the rear tyres run out of lateral grip before the
-    // fronts. Ease their stiffness progressively so the car can point at
-    // the apex while its momentum still carries it across the corner.
+    // Reduce rear grip under power so the chassis turns before its velocity.
     final fast = ((u - 130) / 195).clamp(0.0, 1.0);
     final load = (.36 + .64 * math.max(0.0, pedal)) * car.steering.abs();
     final drift = fast * spec.drift * (control.handbrake ? 1.4 : load);
@@ -238,9 +232,7 @@ class _Drive extends System {
     final across = front * c + rear;
     final moment = _axle * (front * c - rear);
     final drag = speed * governor + (rough ? 2.5 * (1 - spec.rough) : 0.0);
-    // At speed, assist yaw toward the wheelbase turn rate, limited by
-    // available traction. Countersteering unwinds the steering rack faster.
-    // Releasing the turn restores tyre stiffness without snapping velocity.
+    // Limit yaw assist by traction. Countersteering unwinds faster.
     final natural = moment / _inertia - car._yaw * .7;
     final yawLimit = spec.grip * surface * 1.1 / math.max(1, speed);
     final targetYaw =
@@ -258,8 +250,7 @@ class _Drive extends System {
       ..position += car.velocity * _step;
   }
 
-  // Pure pursuit, with advance braking for short-radius turns. Each driver
-  // prefers a different line so the pack can pass on the straights.
+  // Pure pursuit with separate racing lines lets drivers overtake.
   DriveInput _pilot(Racer car, _Driver driver, double speed) {
     final s = driver.distance;
     final look = 63 + speed * .18;
@@ -276,8 +267,7 @@ class _Drive extends System {
   }
 }
 
-// Two rounded ends per chassis. Compute relative speed at the contact point
-// and exchange linear and angular momentum, with a low restitution.
+// Two contact discs per chassis exchange linear and angular momentum.
 class _Contacts extends System {
   _Contacts(this.course);
   final Course course;
@@ -391,8 +381,7 @@ class _Timing extends System {
       reset(car, driver);
       return;
     }
-    // A lap requires a forward crossing of every consecutive gate. Never
-    // award progress for a reverse pass, a recovery or the initial start.
+    // Only consecutive forward gate crossings count towards a lap.
     if (distance >= next && driver.distance < next) {
       driver.gates++;
       car.laps = math.min(_laps, (driver.gates - 1) ~/ _count);

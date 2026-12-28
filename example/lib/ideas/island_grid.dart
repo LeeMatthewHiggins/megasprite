@@ -191,7 +191,6 @@ class IslandWorld extends ChangeNotifier {
 
   Future<Island> _load(GridCell cell) async {
     final template = await (_preparing ??= _prepare());
-    // The camera may have moved during the first bake.
     if (!grid.needed.contains(cell)) throw StateError('Cell left view');
     final history = cuts(cell);
     final volume = await template.load(history, tick: phase(cell));

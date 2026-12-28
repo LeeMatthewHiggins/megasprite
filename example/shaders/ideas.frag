@@ -55,7 +55,6 @@ vec4 illuminate(vec3 p, vec3 base, float edge, float light) {
   vec3 c = base * dusk * (0.96 + light * 0.32);
   c += (vec3(0.10,0.17,0.32) - base * 0.12) * edge * uB;
   c += (base + 0.12) * uBeamTint * lit * (0.45 + uB * 0.55);
-  // Keep the tower bands legible and light the cottage windows.
   if (p.z > 10.0 && r < 10.0) {
     c += base * vec3(0.18,0.14,0.12);
     if (p.z >= 36.0 && p.z <= 40.0 && base.r > 0.55) {
@@ -71,7 +70,6 @@ vec4 tissue(vec3 p, vec3 c, float id, float edge, float light) {
   float heart = pow(0.5 + 0.5 * sin(uTime * 6.7), 6.0);
   float pulse = 0.5 + 0.5 * sin(uTime * 2.6);
   if (uMode > 2.5) {
-    // X-ray. Transparent exterior contours leave room for the skeleton.
     float x = (0.5 + 0.5 * sin(uTime * 1.32)) * 106.0 - 5.0;
     float wave = 1.0 - smoothstep(0.0, 4.0 + 32.0*uA, abs(p.x-x));
     float alpha = edge * (0.022 + 0.12*uB) + 0.004*uB;
@@ -98,7 +96,6 @@ vec4 tissue(vec3 p, vec3 c, float id, float edge, float light) {
     if (p.z >= 10.0 && uA > 0.0) {
       if (shell < 0.0) {
         if (id <= 3.0) return vec4(0.0);
-        // Vary transmitted light through a stack of bone voxels.
         if (id == 4.0) alpha = uB*uB;
       } else if (id == 1.0) {
         rim = 1.0-smoothstep(0.0,0.065,shell);
@@ -151,8 +148,6 @@ vec2 jellyOffset(float z) {
   return h*vec2(bend, squash);
 }
 
-// A solid sugar skin surrounds a tinted, transmitting core. Preserve the
-// original bands, windows and roof pattern when mapping the art to sweets.
 vec4 jelly(vec3 p, vec3 c, vec2 normal, float edge) {
   float value = max(c.r, max(c.g,c.b));
   vec3 dye = vec3(0.22,0.12,0.55);
@@ -175,8 +170,6 @@ vec4 jelly(vec3 p, vec3 c, vec2 normal, float edge) {
   return vec4(clamp(dye,0.0,1.0)*alpha,alpha);
 }
 
-// In the unfinished section only the signed-distance contour of a slice
-// contributes. A bright seam marks the horizontal construction plane.
 vec4 blueprint(vec3 p, vec3 c, float edge, float light) {
   float height = p.z - (uA*51.0-2.0);
   float seam = 1.0-smoothstep(0.0,1.65,abs(height));
@@ -191,8 +184,6 @@ vec4 blueprint(vec3 p, vec3 c, float edge, float light) {
   return vec4(rgb*alpha,alpha);
 }
 
-// A diagonal break front, perturbed in all three axes. Slices separate
-// into small groups and carry their original paint away with them.
 float breakup(vec3 p) {
   return (p.x-48.0)*0.58 - (p.y-48.0)*0.34 + p.z*0.88
        + 5.0*sin(p.y*0.31+p.x*0.13) + 3.0*sin(p.x*0.48-p.z*0.24)

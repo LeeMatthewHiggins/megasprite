@@ -56,7 +56,6 @@ class IdeaTextures {
     final model = subject._model;
     if (model != null) {
       final sheets = await StackSheets.bake(model);
-      // Transfer ownership of the two handles, without cloning either.
       return IdeaTextures._(subject, sheets.atlas.image, sheets.field);
     }
 
@@ -116,9 +115,7 @@ _TurtleSheets _bakeTurtle(int layers) {
     }
   }
 
-  // At this point the alpha byte still holds a material ID, so it doubles
-  // as the occupancy mask. Move it into the field before uploading either
-  // texture to keep premultiplication from changing any data bytes.
+  // Move the ID out of alpha before premultiplication alters RGB.
   final field = bakeStackField(colour);
   for (var i = 0; i < materials.length; i++) {
     materials[i] = voxels[i * 4 + 3];

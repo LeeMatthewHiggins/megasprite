@@ -183,7 +183,7 @@ class _GalleryState extends State<IdeaGallery>
       ..time = 6.7;
   }
 
-  // Load on first visit. A quick tab switch can finish in any order.
+  // Rapid tab switches can finish loading out of order.
   Future<void> _load(
     Subject subject, {
     List<Cut>? edits,
@@ -207,7 +207,6 @@ class _GalleryState extends State<IdeaGallery>
             edits != null &&
             current != null &&
             current.spatial) {
-          // Hold off new animation ticks until any outstanding upload settles.
           _cycleStart = null;
           await _animation;
           if (!mounted) return;
@@ -221,8 +220,7 @@ class _GalleryState extends State<IdeaGallery>
             ..addAll(edits);
           return;
         }
-        // The live-only volume owns an editable stack. Entering or leaving
-        // that mode needs a new volume, even if both have no moving lights.
+        // Live-only lighting needs its own editable volume.
         if (edits == null &&
             setup.mode == null &&
             setup.count > 0 &&
@@ -290,7 +288,6 @@ class _GalleryState extends State<IdeaGallery>
     final volume = _volume;
     if (_isTemple && volume != null && volume.moving > 0) {
       if (volume.updating || _editing) return;
-      // Publish one complete generation at a time, like the native benchmark.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted &&
             _isTemple &&
@@ -511,8 +508,7 @@ class _GalleryState extends State<IdeaGallery>
     _changed();
   }
 
-  // Reposition the lamp for the classic shadow demo only. Material and
-  // moving-light comparisons need the same view before and after a cut.
+  // Cuts must preserve the viewpoint for material and moving-light comparisons.
   void _demoCut() {
     if (!_canCycleCuts && !_scene.pbr) {
       _scene

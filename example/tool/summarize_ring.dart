@@ -1,4 +1,3 @@
-// From example/ run dart tool/summarize_ring.dart pass-a.jsonl pass-b.jsonl
 import 'dart:convert';
 import 'dart:io';
 

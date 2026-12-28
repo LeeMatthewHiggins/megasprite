@@ -23,7 +23,6 @@ void drawBeacon(Canvas canvas, int z) {
   const ivory = 0xfff3ce;
   const sand = 0xe4b77e;
 
-  // A few overlapping shelves give the island its irregular shoreline.
   if (z <= 8) {
     const rock = [
       0x214056,
@@ -82,7 +81,6 @@ void drawBeacon(Canvas canvas, int z) {
     }
   }
 
-  // Keeper's cottage, teal door and red gabled roof.
   if (z >= 9 && z <= 19) {
     if (z <= 14) {
       box(27, 43, 14, 12, ivory);
@@ -122,7 +120,6 @@ void drawBeacon(Canvas canvas, int z) {
   }
 
   if (z <= 8) return;
-  // Signal tower with painted bands, lantern gallery and copper roof.
   void tower(num radius, int shade, int fill, int light) {
     disk(54, 39, radius, shade);
     disk(53, 39, radius - .65, fill);

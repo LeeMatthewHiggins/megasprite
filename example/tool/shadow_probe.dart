@@ -10,7 +10,6 @@ import 'package:megasprite_example/ideas/temple.dart';
 void main() {
   final original = templeVoxels();
   final opened = Uint8List.fromList(original);
-  // Reproduce the spherical Try a cut preset centered on the left pier.
   for (var z = 0; z < 40; z++) {
     for (var y = 0; y < 96; y++) {
       for (var x = 0; x < 96; x++) {
@@ -42,7 +41,6 @@ void _probe(String name, Uint8List voxels) {
     for (var y = 40; y < 87; y++) {
       for (var x = 7; x < 90; x++) {
         if (maps.heights[4 * (y * 96 + x)] != 3) continue;
-        // Emit one shadow ray from the flat paving, with the shader's bias.
         final px = x + .5;
         final py = y + .5;
         const pz = 2.5 + .57;

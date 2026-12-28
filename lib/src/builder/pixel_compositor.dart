@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:megasprite/src/utils/pixel_utils.dart';
 
-/// Pure Dart pixel blitting used to composite atlas pages.
 abstract final class PixelCompositor {
   /// Copies [source] (RGBA, [sourceWidth] x [sourceHeight]) into [target]
   /// (RGBA, [targetWidth] wide) at ([x], [y]).

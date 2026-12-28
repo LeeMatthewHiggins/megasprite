@@ -98,8 +98,7 @@ class _CrtPainter extends CustomPainter {
       return;
     }
 
-    // Match kDoomRes. Keep scene coordinates and aspect ratio unchanged
-    // through the pair of transforms, even in a portrait viewport.
+    // Match kDoomRes without changing the scene aspect ratio.
     const width = 320;
     const height = 200;
     final recorder = ui.PictureRecorder();

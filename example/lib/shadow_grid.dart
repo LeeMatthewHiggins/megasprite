@@ -58,7 +58,6 @@ class _ShadowGridState extends State<ShadowGridPage>
     super.initState();
     if (widget.autoPan) _startPan();
     _clock = createTicker((_) {
-      // Leave the paint pass free to draw the last complete images.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_clock.isActive) return;
         final step = _sweep;
@@ -300,7 +299,6 @@ class _ShadowGridState extends State<ShadowGridPage>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Cache the grid, labels and background between light ticks.
                   for (final background in [true, false])
                     RepaintBoundary(
                       child: CustomPaint(

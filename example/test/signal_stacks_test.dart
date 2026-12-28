@@ -26,7 +26,6 @@ Future<Uint8List> _render(int side, void Function(Canvas) paint) async {
 }
 
 Future<Set<int>> _grass(Terrain terrain, double angle) async {
-  // Frame a 2,400-unit square around the map, including open sea on all sides.
   final pixels = await _render(480, (c) {
     c
       ..translate(240, 240)
@@ -200,7 +199,6 @@ void main() {
         for (final (i, mask) in rotated.indexed) {
           final shared = north[i].intersection(mask).length;
           final union = north[i].length + mask.length - shared;
-          // Tolerate a few edge pixels of rasterization drift.
           expect(
             shared / union,
             greaterThan(.98),

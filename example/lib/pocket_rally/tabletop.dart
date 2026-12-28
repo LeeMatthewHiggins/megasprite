@@ -34,7 +34,6 @@ class _Table {
   void paint(void Function(Canvas) shadows) {
     final bounds = course.bounds;
     final surround = bounds.inflate(1000);
-    // A cool, recessed floor makes the edge of the play surface visible.
     c.drawRect(surround, _ink(0xff263245));
     for (var i = -4; i < 16; i++) {
       final q = i * 260.0;
@@ -65,7 +64,6 @@ class _Table {
       _spill(point, radius);
     }
     shadows(c);
-    // Window light across the surface and road.
     c
       ..drawRect(
         bounds,
@@ -120,7 +118,6 @@ class _Table {
         )
         ..save()
         ..clipRect(rect);
-      // Tapering bands share a wave, with a knot deflecting the fibres.
       final knot = Offset(_rand(bounds.width), y + 40 + _rand(80));
       for (var j = 0; j < 68; j++) {
         final start = _rand(bounds.width + 600) - 600;
@@ -167,7 +164,6 @@ class _Table {
         );
     }
 
-    // Gingham under the pancakes. Crossing threads darken the intersections.
     final cloth = RRect.fromRectAndRadius(
       const Rect.fromLTWH(-310, -246, 620, 492),
       const Radius.circular(8),
@@ -274,7 +270,6 @@ class _Table {
         ..drawLine(Offset(d, 0), Offset(d, length), _ink(0xffebd989, 2))
         ..drawLine(Offset(0, d), Offset(length, d), _ink(0xffebd989, 2));
     }
-    // A squared sketch sheet underneath the pencils.
     const paper = Rect.fromLTWH(-314, -223, 628, 446);
     c
       ..save()
@@ -316,8 +311,7 @@ class _Table {
   void _road() {
     final line = course.line;
     final span = 2 * course.halfWidth;
-    // Wide strokes establish the two edges together. Overpaint the centres
-    // of the red crossbars so the kerbs follow precisely the same bends.
+    // Overpaint the crossbars so both kerbs follow the same bends.
     c
       ..drawPath(line.shift(const Offset(3, 6)), _ink(0x5a301b25, span + 6))
       ..drawPath(line, _ink(0xff262033, span + 4))
@@ -338,7 +332,6 @@ class _Table {
       ..drawPath(line, _ink(0xff414752, span - 51))
       ..drawPath(line, _ink(0xff383e4a, span - 64))
       ..drawPath(line, _ink(0xff343a47, span - 96));
-    // A small, batched scattering of aggregate breaks up the painted surface.
     for (final color in [0x39f9e6ca, 0x670e1426]) {
       final flecks = <Offset>[];
       for (var i = 0; i < 4700; i++) {
@@ -348,7 +341,6 @@ class _Table {
       }
       c.drawPoints(PointMode.points, flecks, _ink(color, 1.6));
     }
-    // Fade thin rubber marks into each corner.
     for (var i = 0; i < 28; i++) {
       final start = 380 + _rand(course.length - 970);
       final length = 65 + _rand(245);
@@ -395,7 +387,6 @@ class _Table {
       ..save()
       ..translate(start.dx, start.dy)
       ..rotate(course.tangent(0).direction);
-    // Open-ended grid boxes leave the racing direction clear.
     for (final (x, y) in const [
       (-205.0, 42.0),
       (-180.0, -42.0),

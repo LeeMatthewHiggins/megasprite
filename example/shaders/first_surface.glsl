@@ -9,7 +9,6 @@ vec3 stackSurface(vec2 pixel, float side) {
   vec3 dir = vec3(-uTurn.yx*uLift/uPitch, -1.0);
   vec3 axis = sign(dir);
   vec3 dt = 1.0 / max(abs(dir),vec3(0.00001));
-  // Enter at the near XY boundary if the top sample lies outside.
   vec2 entry = (0.5*side*(axis.xy - 1.0) - start.xy*axis.xy)*dt.xy;
   float t = max(0.0,max(entry.x,entry.y));
   start += dir*(t+0.0001);

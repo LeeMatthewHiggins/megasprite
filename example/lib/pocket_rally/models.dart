@@ -106,8 +106,6 @@ class _Slice {
     }
   }
 
-  // Circular tread and polished five-spoke hubs in the XZ plane. Cut
-  // channels into the chunky tyres and give the slicks a narrow sidewall.
   void wheels(
     int axle,
     int radius,
@@ -147,8 +145,6 @@ class _Slice {
     if (h.abs() < 1.6) band(_slate, axle - 2, axle + 2, 0, inside);
   }
 
-  // Rake both panes towards the roof. The reflection travels diagonally
-  // across the glass as each section steps inward.
   void windows(int rear, int front, int width, int rise, Color pillar) {
     band(_ink, rear, front, 0, width);
     if (rise == 0) return;
@@ -181,7 +177,6 @@ class _Slice {
     wheels(25, 7, 12, 19, _red);
     wheels(71, 7, 12, 19, _red);
     if (z >= 3 && z <= 16) {
-      // Flared shoulders and a gently sloping nose.
       for (var x = 10; x < 86; x++) {
         final dx = x + .5 - (x < 48 ? 25 : 71);
         final dz = z - 6.5;
@@ -241,7 +236,6 @@ class _Slice {
       band(_red, 35, 57, 0, 13);
       band(_coral, 36, 56, 12, 13);
       stripes(35, 57);
-      // White number plate, with a hand-pixelled seven.
       canvas
         ..drawCircle(const Offset(46, 48), 10, _paint..color = _ruby)
         ..drawCircle(const Offset(46, 48), 9, _paint..color = _cream);
@@ -260,7 +254,6 @@ class _Slice {
     }
   }
 
-  // Narrow axle arms leave the front wheels exposed on each side.
   void suspension(int axle, int inner, int zLow) {
     if (z != zLow && z != zLow + 1) return;
     for (var y = 4; y < inner; y++) {
@@ -316,7 +309,6 @@ class _Slice {
         }
       }
     }
-    // Front wing, rear diffuser, pylons and high-mounted airfoil.
     if (z >= 3 && z <= 6) {
       band(z == 3 ? _ink : _blue, 77, 86, 0, 18);
       band(_yellow, 84, 86, 0, 18);
@@ -329,14 +321,12 @@ class _Slice {
       band(_blue, 10, 18, 0, 18);
       band(_yellow, 10, 13, 0, 18);
       band(_periwinkle, 16, 17, 0, 15);
-      // Two rows of racing checks run across the upper rear wing.
       for (var y = -12; y < 12; y += 6) {
         box(_cream, 12, 15, y, y + 3);
         box(_cream, 15, 18, y + 3, y + 6);
       }
     }
     if (z >= 15 && z <= 20) band(_yellow, 10, 18, 17, 19);
-    // Tapered engine cover, raised intake and driver's cell.
     if (z >= 10 && z < 19) {
       final rise = z - 10;
       band(_blue, 20 + rise, 42, 0, 7 - rise ~/ 3);
@@ -399,7 +389,6 @@ class _Slice {
           band(_cream, 81, 85, 10, 14);
         }
       }
-      // Ribbed load bed with a horizontally mounted spare.
       if (z >= 12) {
         band(_petrol, 15, 35, 0, 15);
         for (var y = 3; y <= 13; y += 3) {
@@ -439,7 +428,6 @@ class _Slice {
       for (var y = 4; y < 13; y += 4) {
         band(_silver, 38, 52, y, y + 1);
       }
-      // Black lamp bar and four warm spotlights.
       band(_ink, 53, 58, 0, 14);
       for (final y in [1, 8]) {
         band(_apricot, 54, 58, y, y + 5);
@@ -469,7 +457,6 @@ class _Slice {
         band(enamel, x, x + 1, 0, width);
         if (z == 12) band(_lemon, x, x + 1, width - 1, width);
       }
-      // Tubular side steps and curved front crash bar.
       if (z == 6 || z == 7) {
         band(_graphite, 33, 62, 16, 18);
         band(_ink, 33, 35, 12, 17);
@@ -485,7 +472,6 @@ class _Slice {
       }
     }
 
-    // Outboard shocks, low headlights and clipped front mudguards.
     if (z >= 9 && z <= 16) {
       final x = 70 - (z - 9);
       band(z.isEven ? _red : _silver, x, x + 3, 8, 12);
@@ -498,8 +484,6 @@ class _Slice {
       band(_orange, 63, 77, 0, 2);
     }
 
-    // Exposed rear power unit with two cylinder banks, chrome pipes and
-    // a finned intake. Exhausts turn up behind the rear axle.
     if (z >= 5 && z <= 15) {
       band(_ink, 13, 33, 0, 9);
       band(_ruby, 15, 30, 2, 8);
@@ -517,7 +501,6 @@ class _Slice {
       }
     }
 
-    // Raked front hoop, diagonal braces and contrasting helmet.
     if (z >= 12) {
       final rise = z - 12;
       final back = 29 + rise ~/ 2;

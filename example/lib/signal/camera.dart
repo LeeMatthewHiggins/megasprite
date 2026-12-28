@@ -43,15 +43,13 @@ class IslandView {
   /// Screen location of the world origin.
   late final Offset shift;
 
-  // Clamp in the axes of the viewport. A quarter turn swaps the island's
-  // width and height without changing how far the camera can follow a scout.
+  // A quarter turn exchanges the camera bounds along the two world axes.
   Offset _clamp(Offset focus, Size area) {
     final w = _middle.dx * _cos.abs() + _middle.dy * _sin.abs();
     final h = _middle.dy * _cos.abs() + _middle.dx * _sin.abs();
     final x = math.max<double>(0, w - area.width / (2 * scale));
     final y = math.max<double>(0, h - area.height / (2 * scale));
-    // The corners of the rotated bounding box can be far out at sea.
-    // Keep the requested pan inside the original map as well.
+    // The rotated bounding box can include sea far outside the original map.
     final bounded = Offset(
       focus.dx.clamp(0, Island.width),
       focus.dy.clamp(0, Island.height),

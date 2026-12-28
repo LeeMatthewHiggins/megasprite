@@ -53,6 +53,8 @@ class SpriteTextureLayout {
   }
 
   static const maxCells = kIsWeb ? 4096 : 8192;
+  static const shaderAsset =
+      kIsWeb ? 'shaders/sprite_shader_web.frag' : 'shaders/sprite_shader.frag';
   static const full = SpriteTextureLayout._(
     MegaSpriteConfig.pixelsPerSprite,
     Size.zero,
@@ -63,5 +65,5 @@ class SpriteTextureLayout {
   final Size source;
   final Size destination;
 
-  int rowsFor(int slots) => 1 + slots * slotRows;
+  int rowsFor(int slots) => 1 + slots * (slotRows + (kIsWeb ? 1 : 0));
 }

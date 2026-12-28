@@ -133,7 +133,6 @@ void main() {
       ..update(start)
       ..update(next);
 
-    // Revisit an inactive cached position on the same tick as a cut.
     final changed = model.edit([_rose]);
     expect(changed, isNotEmpty);
     tiles
@@ -149,7 +148,6 @@ void main() {
     expect(tiles.cacheHits, count);
     _checkLighting(tiles, cut, start);
 
-    // Undo without advancing time. Only nearby active sources need a retrace.
     final restored = model.edit([]);
     tiles
       ..edit(model.maps.surface, restored)

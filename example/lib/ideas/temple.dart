@@ -87,7 +87,6 @@ class _Court {
   }
 
   void terrace() {
-    // Paving, clipped quay corners and a compass rose inlaid in the floor.
     for (var y = 10; y <= 86; y++) {
       for (var x = 7; x <= 89; x++) {
         final u = (x - 48).abs();
@@ -128,7 +127,6 @@ class _Court {
       }
     }
 
-    // A second, lower screen of ruined crenellations behind the portal.
     for (var i = 0; i < 9; i++) {
       final height = const [15, 12, 7, 5, 8, 6, 9, 11, 14][i];
       for (var z = 3; z <= height; z++) {
@@ -143,7 +141,6 @@ class _Court {
   }
 
   void gate() {
-    // The gate has radial voussoirs, projecting rings and a jade keystone.
     for (var z = 8; z <= 39; z++) {
       for (var x = 27; x <= 69; x++) {
         final dx = (x - 48).abs();
@@ -192,7 +189,6 @@ class _Court {
     }
   }
 
-  // Broken fluted pillars. The fracture follows a tilted plane.
   void column(int x, int y, int height) {
     slab(x, y, 3, 6, 6, _shade);
     slab(x, y, 4, 6, 6, _light);
@@ -243,7 +239,6 @@ class _Court {
     }
   }
 
-  // Hanging kelp anchored to the stonework. Brighter tips catch the lamp.
   void vine(int x, int y, int z, int length) {
     for (var i = 0; i < length; i++) {
       final side = i.isOdd ? -1 : 1;
@@ -269,7 +264,6 @@ class _Court {
     vine(38, 30, 34, 6);
     vine(61, 30, 32, 9);
 
-    // Rosettes between the paving stones, with a few coral-coloured buds.
     for (final (x, y, z) in const [
       (17, 51, 33),
       (79, 31, 34),

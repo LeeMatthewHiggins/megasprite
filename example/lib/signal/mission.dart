@@ -545,7 +545,6 @@ class _Rifle extends Component {
   int compareTo(covariant _Rifle other) => cooldown.compareTo(other.cooldown);
 }
 
-// Explicit orders are faster and more accurate than covering fire.
 enum _FireMode {
   directed(.025, 12, .38),
   covering(.105, 8, .69),
@@ -605,7 +604,6 @@ class _Combat extends System {
   }
 
   void _trace(Soldier unit, Offset ray, double damage) {
-    // Clip at the first solid hit. A stray round can set off a fuel store.
     var reach = game._nav.sceneryHit(unit.pos, ray);
     Target? hit;
     for (final target in game._targets) {
@@ -630,7 +628,6 @@ class _Combat extends System {
   }
 }
 
-// Distance along a unit ray to the first point on a circular footprint.
 double _hit(Offset origin, Offset ray, Offset centre, double radius) {
   final d = centre - origin;
   final along = d.dx * ray.dx + d.dy * ray.dy;
@@ -640,8 +637,7 @@ double _hit(Offset origin, Offset ray, Offset centre, double radius) {
   return math.max(0, along - math.sqrt(chord));
 }
 
-// Flood reachable cells once per order. A direct walkability check then
-// removes intermediate grid turns, leaving only the necessary waypoints.
+// After flood fill, remove grid turns that have a clear line of sight.
 class _Navigation {
   _Navigation(this.island, this.structures) {
     for (var i = 0; i < _open.length; i++) {

@@ -30,7 +30,6 @@ class AtlasResult implements AtlasLayoutSource {
   /// Number of identifiers that reuse another frame’s placement.
   final int duplicateCount;
 
-  /// Animations referencing sprites by identifier.
   @override
   final List<AnimationDescriptor> animations;
 
@@ -134,7 +133,6 @@ class AtlasResult implements AtlasLayoutSource {
 
 /// Identifies the source page and original untrimmed geometry of a sprite.
 class SpriteLocation {
-  /// Associates an upright sprite and its trim metadata with one atlas page.
   const SpriteLocation({
     required this.pageIndex,
     required this.sprite,

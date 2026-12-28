@@ -10,7 +10,6 @@ import 'package:megasprite_example/ideas/tiled_lights.dart';
 int _receiver(TiledLights tiles, int p) =>
     4 * (tiles.lookup[p] + 256 * tiles.lookup[p + 1]);
 
-// Independently check every texel, including the black sentinel used by air.
 void _verify(Uint8List surface, TiledLights tiles, List<LocalLamp> lamps) {
   final reference = bakeLocalLights(surface, lamps);
   tiles.update(lamps);
@@ -44,7 +43,7 @@ void main() {
       final centre = _receiver(tiles, ((56 * 768) + 2 * 96 + 48) * 4);
       expect(tiles.pixels[centre], 255);
       _verify(surface, tiles, [a]);
-      expect(tiles.pixels[centre], 123); // restore unclipped energy
+      expect(tiles.pixels[centre], 123);
       _verify(surface, tiles, [b]);
       expect(tiles.changedLights, 1);
       expect(tiles.dirtyTiles, inExclusiveRange(0, tiles.tileCount));

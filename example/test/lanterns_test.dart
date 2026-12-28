@@ -21,7 +21,6 @@ void main() {
     final surface = Uint8List(temple.length);
     final rose = _pixel(48, 56, 2);
     final slab = _pixel(48, 56, 5);
-    // The fixed lamp is five cells directly above the centre of the rose.
     surface
       ..setAll(rose, [128, 128, 255, 255])
       ..setAll(slab, [128, 128, 255, 255]);
@@ -31,7 +30,6 @@ void main() {
     surface[slab + 2] = 0;
     expect(receiver(0), [0, 0, 0, 255]);
     expect(receiver(1), [123, 50, 8, 255]);
-    // A downward-facing surface has zero diffuse response to this lamp.
     surface.setAll(rose, [255, 255, 255, 255]);
     expect(receiver(1), [0, 0, 0, 255]);
   });

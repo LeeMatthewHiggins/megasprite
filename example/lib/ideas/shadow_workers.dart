@@ -26,9 +26,8 @@ typedef ShadowFrame = ({
   int cacheBytes,
 });
 
-// Each isolate owns its motion, geometry and cache for the volume lifetime.
-// Send the cut history only on edits. The receiver slots are identical even
-// if a worker has not encountered a particular shadow before.
+// Workers have private caches but identical receiver slots. Only edits
+// require sending the cut history.
 void _runPartition(_Partition config) {
   final input = ReceivePort();
   final model = EditableTemple(templeVoxels());
@@ -161,7 +160,6 @@ class ShadowWorkers {
     var hits = 0;
     var dirty = 0;
     var cacheBytes = 0;
-    // Combine completed partitions while slower workers are still tracing.
     void merge(ShadowFrame frame) {
       changed += frame.changed;
       hits += frame.hits;

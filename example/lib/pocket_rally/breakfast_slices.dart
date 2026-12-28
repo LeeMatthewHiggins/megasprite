@@ -3,7 +3,6 @@ part of 'props.dart';
 class _Breakfast extends _Illustration {
   _Breakfast(super.c);
 
-  // A low ceramic foot, a flared shoulder, then just the raised lip.
   void _plate(int z, int stripe) {
     switch (z) {
       case 0:
@@ -24,7 +23,6 @@ class _Breakfast extends _Illustration {
     }
   }
 
-  // Cross sections through a sphere, with the little recessed crown on top.
   void _blueberry(int z, int count, double x, double y, double radius) {
     if (z < 0 || z >= count) return;
     final h = (z + .5) * 2 / count - 1;
@@ -88,7 +86,6 @@ class _Breakfast extends _Illustration {
           _flecks(r - 5, 85, 0x43803016);
         }
       });
-      // Golden drips run down different numbers of layers to the top glaze.
       if (z >= 7) {
         final r = z == 7 ? 4.5 : 7.0;
         _disk(23, 61, r, 0xc14c0d);
@@ -153,7 +150,6 @@ class _Breakfast extends _Illustration {
         _orb(43, [0xe6fff7, 0x48bcbf, 0x12566e]);
         return;
       }
-      // A tubular loop around open air. Only the ends join the bowl.
       if (z >= 14 && z <= 19) {
         final w = const [13.0, 17.0, 19.0, 19.0, 17.0, 13.0][z - 14];
         _box(45, -23, 51, 46, 18, _ink(z < 16 ? 0x185065 : 0x18a6ae, w));
@@ -168,7 +164,6 @@ class _Breakfast extends _Illustration {
         _arc(r - 1.5, 2.3, .23, 0x7566eee4, 3);
         if (z == 9 || z == 11) _arc(r - 2.5, 0, 2 * math.pi, 0xbff0d9, 5);
       } else {
-        // Empty centre above the coffee exposes the recessed foam beneath.
         _arc(61, 0, math.pi * 2, 0x15989e, 11);
         _arc(57, 0, math.pi * 2, 0xefddba, 5);
         if (z == 28) {
@@ -188,7 +183,6 @@ class _Breakfast extends _Illustration {
       _arc(45, 3.46, .84, 0x75ffdeab, 4);
       _arc(45, 4.48, .32, 0x95ffdeab, 4);
       _arc(43, .17, .9, 0x50ffdfbd, 1.6);
-      // Latte art drawn as a succession of feathered pours.
       _at(0, 0, -.45, () {
         for (var i = 0; i < 5; i++) {
           final y = 17.0 - i * 9;
@@ -329,8 +323,6 @@ class _Breakfast extends _Illustration {
   }
 
   void juice(int z) {
-    // Faceted glass. The base is narrower than the mouth, and glossy
-    // vertical ribs catch a different amount of light around the perimeter.
     final r = 68 + .59 * z;
     if (z < 3) {
       _orb(r, [0xfffad0, 0xffca56, 0x8c5438]);
@@ -392,8 +384,6 @@ class _Breakfast extends _Illustration {
   }
 
   void berries(int z) {
-    // The bowl flares from a ceramic foot. Fruit gradually rises above its
-    // lip, with a second layer of berries piled higher in the middle.
     if (z < 2) {
       _orb(48, [0xfff3da, 0xe2d0af, 0xa98f74]);
       return;

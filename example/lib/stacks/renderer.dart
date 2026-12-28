@@ -132,8 +132,7 @@ class SlicePainter {
   final _paint = Paint()..isAntiAlias = false;
 
   void _bindSheets() {
-    // The plain fragment path skips the second sampler, but Flutter still
-    // requires a valid image to occupy its slot.
+    // Flutter requires a valid second sampler even on the plain fragment path.
     _shader
       ..setImageSampler(0, atlas.image)
       ..setImageSampler(1, field ?? atlas.image);
@@ -174,8 +173,7 @@ class SlicePainter {
       ..setFloat(11, view.width)
       ..setFloat(12, view.crt ? 1 : 0);
     final radius = half * (s.abs() + c.abs());
-    // CanvasKit can release sampler handles between frames. Bind the same
-    // two images at draw time on web, without recomputing either sheet.
+    // CanvasKit may release samplers between frames. Rebind at draw time.
     if (kIsWeb) _bindSheets();
     canvas.drawRect(
       Rect.fromLTRB(

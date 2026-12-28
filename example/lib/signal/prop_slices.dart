@@ -1,8 +1,6 @@
 part of 'models.dart';
 
 extension _Props on _Ink {
-  // Weathered timber and four steel corner plates. The landing lights
-  // stand outside the deck and are sorted independently of the soldiers.
   void pad(int z) {
     if (z == 0) {
       for (final x in [-19.0, 16.0]) {
@@ -38,7 +36,6 @@ extension _Props on _Ink {
   }
 
   void medkit(int z) {
-    // Dark gasket between two moulded shells. The latches span the seam.
     const shell = [
       _ink,
       0x557683,
@@ -97,7 +94,6 @@ extension _Props on _Ink {
       box(-3, -3, 6, 6, _ink);
     } else if (z < 4) {
       circle(0, 0, 3, _ink);
-      // Shift successive stripes around the post to give a barber pole.
       for (var i = 0; i < 3; i++) {
         final p = Offset.fromDirection(i * 2 * math.pi / 3 + .4 * z, 2.2);
         circle(p.dx, p.dy, 1.3, 0xffcd22);
@@ -129,8 +125,6 @@ extension _Debris on _Ink {
     if (z < 7) _embers(z);
   }
 
-  // Scattered cinders around an uneven burnt patch. Leave little islands
-  // of the original ground visible at the outer edge.
   void _scorch(double r, int z) {
     circle(0, 0, r * .88, z == 0 ? 0x884328 : 0x482e30);
     for (var i = 0; i < 18; i++) {
@@ -150,7 +144,6 @@ extension _Debris on _Ink {
       line(-5, 11, 14, 6, 4, _ink);
       line(-4, 10, 13, 6, 2, 0xa9342d);
     }
-    // The red tower legs have sheared at different heights.
     if (z < 11) {
       final x = -10 + z * .4;
       box(x, -7, 4, 4, z < 5 ? _slate : 0x902734);
@@ -196,8 +189,6 @@ extension _Debris on _Ink {
   }
 
   void _rupturedShell(int z) {
-    // Crimp the drum at the waist. The far side of the top hoop has torn
-    // away, leaving a jagged lip and the glowing bottom visible inside.
     final radius = z == 5 ? 5.0 : 6.0;
     final paint = z == 2 || z == 7 ? 0x686775 : 0x6a2e21;
     for (var i = 0; i < 28; i++) {
@@ -214,7 +205,6 @@ extension _Debris on _Ink {
 extension _Flora on _Ink {
   void fern(int z) {
     if (z <= 2) circle(0, 0, 3, 0x185037);
-    // A spreading ring of arched leaves around three upright shoots.
     for (var i = 0; i < 8; i++) {
       final a = i * math.pi / 4;
       final r = z * 1.3;

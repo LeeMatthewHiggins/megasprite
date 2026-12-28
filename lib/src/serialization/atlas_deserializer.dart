@@ -14,7 +14,6 @@ export 'package:megasprite/src/serialization/sprite_descriptor_conversions.dart'
 
 /// The ordered pages and named frames of a parsed JSON atlas.
 class AtlasDescriptor {
-  /// Pairs an ordered page list with its identifier-to-frame mapping.
   const AtlasDescriptor({
     required this.pages,
     required this.sprites,
@@ -33,7 +32,6 @@ class AtlasDescriptor {
 
 /// One image reference with its expected dimensions in pixels.
 class PageDescriptor {
-  /// Records a page path and the expected size of its decoded image.
   const PageDescriptor({
     required this.imagePath,
     required this.width,
@@ -63,7 +61,6 @@ abstract class AtlasDeserializer {
   /// fields can produce a [TypeError].
   AtlasDescriptor deserialize(String content);
 
-  /// Selects the reader for [format].
   static AtlasDeserializer create(DeserializerFormat format) {
     return switch (format) {
       DeserializerFormat.texturePackerJson => TexturePackerDeserializer(),

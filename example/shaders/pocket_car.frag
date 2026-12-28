@@ -47,7 +47,6 @@ void main() {
   vec3 sky=mix(vec3(.78,.79,.83),vec3(.38,.46,.66),uNight);
   vec3 key=mix(vec3(.41,.37,.30),vec3(.50,.50,.64),uNight);
   vec3 ink=base*(ao*sky+key*direct);
-  // Lacquer highlights vary with heading, most visible on rounded edges.
   vec3 eye=normalize(vec3(uTurn.y*uLift,uTurn.x*uLift,uPitch));
   float shine=pow(max(0.,dot(n,normalize(l+eye))),24.);
   ink+=vec3(1.,.96,.87)*shine*direct*.26;

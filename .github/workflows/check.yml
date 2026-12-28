@@ -27,7 +27,7 @@ jobs:
           (cd tool/megasprite_cli && flutter pub get)
       - name: Check formatting, analysis and README examples
         run: |
-          dart format --output=none --set-exit-if-changed lib test example/lib example/test example/tool tool/check_readme.dart tool/atlas_creator/lib tool/atlas_creator/test tool/megasprite_cli/bin tool/megasprite_cli/lib tool/megasprite_cli/test
+          dart format --output=none --set-exit-if-changed lib test example/lib example/test example/tool tool/check_readme.dart tool/check_web.dart tool/build_pages.dart tool/pages tool/atlas_creator/lib tool/atlas_creator/test tool/megasprite_cli/bin tool/megasprite_cli/lib tool/megasprite_cli/test
           dart analyze --fatal-infos
           dart run tool/check_readme.dart
       - name: Test the package, apps and CLI
@@ -40,6 +40,3 @@ jobs:
         run: |
           dart doc --validate-links
           dart pub publish --dry-run
-      - name: Build the gallery
-        working-directory: example
-        run: flutter build web --release --no-pub

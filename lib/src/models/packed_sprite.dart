@@ -41,7 +41,6 @@ class PackedSprite {
 
 /// An additional identifier for an identical packed sprite.
 class SpriteAlias {
-  /// Names a second source that shares a placement and trim metadata.
   const SpriteAlias({
     required this.identifier,
     required this.packedSprite,
