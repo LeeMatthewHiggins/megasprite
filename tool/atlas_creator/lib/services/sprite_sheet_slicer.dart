@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:atlas_creator/screens/atlas_creator_screen.dart';
+import 'package:atlas_creator/models/sprite_entry.dart';
 import 'package:megasprite/megasprite_atlas.dart' as core;
 
 class SlicedSpriteSheet {
@@ -42,10 +42,7 @@ abstract final class SpriteSheetSlicer {
     return SlicedSpriteSheet(
       entries: [
         for (final sprite in sliced.sprites)
-          SpriteEntry(
-            identifier: sprite.identifier,
-            bytes: sprite.imageBytes,
-          ),
+          SpriteEntry(identifier: sprite.identifier, bytes: sprite.imageBytes),
       ],
       skippedEmptyCount: sliced.skippedEmptyCount,
       cellWidth: sliced.cellWidth,

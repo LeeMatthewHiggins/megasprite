@@ -11,7 +11,7 @@ Pack images into texture atlases, animate sprites and build 3D scenes from stack
 
 ## Install
 
-Use Flutter 3.24 or newer with Dart 3.5 or newer. The example apps need Flutter 3.27 or newer. To try the latest stack, animation and atlas APIs, clone this repository next to your app and add a local dependency in your app's `pubspec.yaml`.
+Use Flutter 3.24 or newer with Dart 3.5 or newer. The gallery needs Flutter 3.27 or newer. Atlas Creator needs Flutter 3.35 or newer. To try the latest stack, animation and atlas APIs, clone this repository next to your app and add a local dependency in your app's `pubspec.yaml`.
 
 ```yaml
 dependencies:

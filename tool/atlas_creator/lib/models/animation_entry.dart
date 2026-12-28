@@ -43,10 +43,7 @@ class AnimationEntry {
 }
 
 class AnimationFrameEntry {
-  AnimationFrameEntry({
-    required this.spriteIdentifier,
-    this.durationMs,
-  });
+  AnimationFrameEntry({required this.spriteIdentifier, this.durationMs});
 
   String spriteIdentifier;
   int? durationMs;

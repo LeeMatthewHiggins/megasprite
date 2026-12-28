@@ -1,8 +1,11 @@
 import 'package:atlas_creator/controllers/atlas_selection_controller.dart';
-import 'package:atlas_creator/screens/atlas_creator_screen.dart';
+import 'package:atlas_creator/models/sprite_entry.dart';
 import 'package:atlas_creator/services/sprite_drop_handler.dart';
+import 'package:atlas_creator/widgets/editor_controls.dart';
+import 'package:atlas_creator/widgets/editor_dialog.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class SpriteFileTree extends StatefulWidget {
   const SpriteFileTree({
@@ -13,6 +16,8 @@ class SpriteFileTree extends StatefulWidget {
     required this.emptyFolders,
     required this.onFolderCreated,
     required this.onFolderDeleted,
+    required this.onImport,
+    required this.onClear,
     super.key,
   });
 
@@ -23,676 +28,578 @@ class SpriteFileTree extends StatefulWidget {
   final Set<String> emptyFolders;
   final void Function(String) onFolderCreated;
   final void Function(String folderName, List<SpriteEntry> spritesInFolder)
-      onFolderDeleted;
+  onFolderDeleted;
+  final VoidCallback onImport;
+  final VoidCallback onClear;
 
   @override
   State<SpriteFileTree> createState() => _SpriteFileTreeState();
 }
 
+String _folderOf(String identifier) {
+  final slash = identifier.lastIndexOf('/');
+  return slash < 0 ? '' : identifier.substring(0, slash);
+}
+
+typedef _TreeRow = ({String folder, SpriteEntry? sprite, int count});
+
 class _SpriteFileTreeState extends State<SpriteFileTree> {
+  static const _rowHeight = 34.0;
   final _dropHandler = SpriteDropHandler();
-  bool _isDragging = false;
-  bool _isLoading = false;
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+  final _collapsed = <String>{};
+  String? _dropFolder;
+  bool _loading = false;
 
   @override
   void initState() {
     super.initState();
-    widget.selectionController.addListener(_onSelectionChanged);
+    widget.selectionController.addListener(_revealSelection);
   }
 
   @override
   void didUpdateWidget(SpriteFileTree oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.selectionController != oldWidget.selectionController) {
-      oldWidget.selectionController.removeListener(_onSelectionChanged);
-      widget.selectionController.addListener(_onSelectionChanged);
+      oldWidget.selectionController.removeListener(_revealSelection);
+      widget.selectionController.addListener(_revealSelection);
+      _revealSelection();
     }
+    if (widget.sprites.isEmpty) _search.clear();
   }
 
   @override
   void dispose() {
-    widget.selectionController.removeListener(_onSelectionChanged);
+    widget.selectionController.removeListener(_revealSelection);
+    _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  void _onSelectionChanged() {
-    setState(() {});
+  void _revealSelection() {
+    final id = widget.selectionController.selectedSpriteId;
+    setState(() {
+      if (id != null) _collapsed.remove(_folderOf(id));
+    });
   }
 
-  Map<String, List<SpriteEntry>> _groupByFolder() {
-    final groups = <String, List<SpriteEntry>>{};
-
-    for (final folder in widget.emptyFolders) {
-      groups[folder] = [];
-    }
-
+  List<_TreeRow> _rows() {
+    final query = _search.text.trim().toLowerCase();
+    final groups = <String, List<SpriteEntry>>{
+      for (final folder in widget.emptyFolders)
+        if (folder.toLowerCase().contains(query)) folder: [],
+    };
     for (final sprite in widget.sprites) {
-      final parts = sprite.identifier.split('/');
-      final folder =
-          parts.length > 1 ? parts.sublist(0, parts.length - 1).join('/') : '';
-
-      groups.putIfAbsent(folder, () => []).add(sprite);
+      if (query.isNotEmpty &&
+          !sprite.identifier.toLowerCase().contains(query)) {
+        continue;
+      }
+      (groups[_folderOf(sprite.identifier)] ??= []).add(sprite);
     }
-
-    return Map.fromEntries(
-      groups.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
-    );
+    final folders = groups.keys.toList()..sort();
+    return [
+      for (final folder in folders) ...[
+        if (folder.isNotEmpty || folders.length > 1)
+          (folder: folder, sprite: null, count: groups[folder]!.length),
+        if (!_collapsed.contains(folder) ||
+            folders.length == 1 && folder.isEmpty)
+          for (final sprite in groups[folder]!)
+            (folder: folder, sprite: sprite, count: 0),
+      ],
+    ];
   }
 
-  Future<void> _handleRootDrop(DropDoneDetails details) async {
-    setState(() => _isLoading = true);
+  void _filter() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(_collapsed.clear);
+  }
+
+  Future<void> _importDrop(DropDoneDetails details, String folder) async {
+    final toaster = ShadToaster.of(context);
+    setState(() => _loading = true);
     try {
-      final entries = await _dropHandler.processDropDetails(details);
-      if (entries.isNotEmpty) {
-        widget.onSpritesAdded(entries);
+      final entries = await _dropHandler.processDropDetails(
+        details,
+        folderPrefix: folder,
+      );
+      if (!mounted) return;
+      if (entries.isEmpty) {
+        toaster.show(
+          const ShadToast(
+            title: Text(
+              'No supported images found. Try a PNG or a ZIP of images.',
+            ),
+          ),
+        );
+        return;
+      }
+      _search.clear();
+      _collapsed.remove(folder);
+      widget.onSpritesAdded(entries);
+    } on Exception catch (error) {
+      if (mounted) {
+        toaster.show(
+          ShadToast.destructive(title: Text('Could not import images. $error')),
+        );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _showCreateFolderDialog() async {
-    final folderName = await showDialog<String>(
+  Future<void> _createFolder() async {
+    final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => _CreateFolderDialog(),
+      builder: (_) => const _CreateFolderDialog(),
     );
+    if (name == null || !mounted) return;
+    _search.clear();
+    _collapsed.remove(name);
+    widget.onFolderCreated(name);
+  }
 
-    if (folderName != null && folderName.isNotEmpty) {
-      widget.onFolderCreated(folderName);
-    }
+  Future<void> _deleteFolder(String folder) async {
+    final sprites = widget.sprites
+        .where((sprite) => _folderOf(sprite.identifier) == folder)
+        .toList();
+    final count = sprites.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => EditorDialog(
+        title: 'Delete folder',
+        icon: LucideIcons.folderX,
+        width: 380,
+        action: ShadButton.destructive(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Delete'),
+        ),
+        child: Text(switch (count) {
+          0 => 'Delete “$folder”?',
+          1 => 'Delete “$folder” and the sprite inside?',
+          _ => 'Delete “$folder” and all $count sprites inside?',
+        }),
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    _collapsed.remove(folder);
+    widget.onFolderDeleted(folder, sprites);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final groups = _groupByFolder();
-    final selectedId = widget.selectionController.selectedSpriteId;
-
-    return Column(
+    final colors = ShadTheme.of(context).colorScheme;
+    final hasContent =
+        widget.sprites.isNotEmpty || widget.emptyFolders.isNotEmpty;
+    final panel = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
           child: Row(
             children: [
-              Text(
-                'Sprites',
-                style: Theme.of(context).textTheme.titleSmall,
+              Expanded(
+                child: FittedBox(
+                  alignment: Alignment.centerLeft,
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      Text(
+                        'Sprites',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      ShadBadge.secondary(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        foregroundColor: colors.mutedForeground,
+                        backgroundColor: colors.muted,
+                        child: Text('${widget.sprites.length}'),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.create_new_folder_outlined, size: 20),
-                tooltip: 'New Folder',
-                onPressed: _showCreateFolderDialog,
-                visualDensity: VisualDensity.compact,
+              EditorIconButton(
+                tooltip: 'New folder',
+                icon: LucideIcons.folderPlus,
+                onPressed: _createFolder,
+              ),
+              EditorIconButton(
+                tooltip: 'Import sprites',
+                icon: LucideIcons.imagePlus,
+                onPressed: widget.onImport,
               ),
             ],
           ),
         ),
+        if (widget.sprites.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: ShadInput(
+              controller: _search,
+              style: const TextStyle(fontSize: 13),
+              placeholderStyle: const TextStyle(fontSize: 13),
+              placeholder: const Text('Search sprites'),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              autocorrect: false,
+              leading: Icon(
+                LucideIcons.search,
+                size: 14,
+                color: colors.mutedForeground,
+              ),
+              trailing: _search.text.isEmpty
+                  ? const SizedBox(height: 22)
+                  : EditorIconButton(
+                      tooltip: 'Clear search',
+                      icon: LucideIcons.x,
+                      size: 22,
+                      onPressed: () {
+                        _search.clear();
+                        _filter();
+                      },
+                    ),
+              onChanged: (_) => _filter(),
+            ),
+          ),
         const Divider(height: 1),
-        Expanded(
-          child: DropTarget(
-            onDragEntered: (_) => setState(() => _isDragging = true),
-            onDragExited: (_) => setState(() => _isDragging = false),
-            onDragDone: _handleRootDrop,
-            child: groups.isEmpty
-                ? _EmptyDropZone(isDragging: _isDragging, isLoading: _isLoading)
-                : Stack(
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          border: _isDragging
-                              ? Border.all(color: colorScheme.primary, width: 2)
-                              : null,
-                        ),
-                        child: ListView.builder(
-                          padding: const EdgeInsets.all(8),
-                          itemCount: groups.length,
-                          itemBuilder: (context, index) {
-                            final entry = groups.entries.elementAt(index);
-                            final folder = entry.key;
-                            final sprites = entry.value;
+        Expanded(child: _buildList(context, _rows())),
+        if (hasContent) ...[
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: ShadButton.ghost(
+              height: 32,
+              mainAxisAlignment: MainAxisAlignment.start,
+              foregroundColor: colors.mutedForeground,
+              hoverForegroundColor: colors.destructive,
+              leading: const Icon(LucideIcons.trash2, size: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              onPressed: widget.onClear,
+              child: const Text('Clear all', style: TextStyle(fontSize: 13)),
+            ),
+          ),
+        ],
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxHeight >= 200
+          ? panel
+          : SingleChildScrollView(child: SizedBox(height: 200, child: panel)),
+    );
+  }
 
-                            return _FolderSection(
-                              folder: folder,
-                              sprites: sprites,
-                              selectedSpriteId: selectedId,
-                              onSpriteRemoved: widget.onSpriteRemoved,
-                              onSpriteSelected: (id) =>
-                                  widget.selectionController.toggle(id ?? ''),
-                              onSpritesDropped: widget.onSpritesAdded,
-                              onFolderDeleted: widget.onFolderDeleted,
-                              dropHandler: _dropHandler,
-                            );
-                          },
-                        ),
+  Widget _buildList(BuildContext context, List<_TreeRow> rows) {
+    final colors = ShadTheme.of(context).colorScheme;
+
+    // desktop_drop delivers to every overlapping target, including ancestors.
+    // Use a single target so a folder drop never imports a second root copy.
+    String folderAt(Offset localPosition) {
+      if (!_scroll.hasClients) return '';
+      final index = ((localPosition.dy + _scroll.offset) / _rowHeight).floor();
+      return rows.elementAtOrNull(index)?.folder ?? '';
+    }
+
+    void highlight(DropEventDetails details) {
+      final folder = folderAt(details.localPosition);
+      if (_dropFolder != folder) setState(() => _dropFolder = folder);
+    }
+
+    return DropTarget(
+      enable: !_loading && (ModalRoute.isCurrentOf(context) ?? true),
+      onDragEntered: highlight,
+      onDragUpdated: highlight,
+      onDragExited: (_) => setState(() => _dropFolder = null),
+      onDragDone: (details) =>
+          _importDrop(details, folderAt(details.localPosition)),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: _dropFolder == '' ? Border.all(color: colors.primary) : null,
+        ),
+        child: _loading
+            ? const Center(child: CircularProgressIndicator.adaptive())
+            : rows.isEmpty
+            ? _EmptyState(searching: _search.text.isNotEmpty)
+            : ListView.builder(
+                controller: _scroll,
+                itemExtent: _rowHeight,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                itemCount: rows.length,
+                itemBuilder: (context, index) => _buildRow(rows[index]),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildRow(_TreeRow row) {
+    final (:folder, :sprite, :count) = row;
+    final expanded = !_collapsed.contains(folder);
+    final dropping = folder == _dropFolder;
+    if (sprite == null) {
+      return _TreeTile(
+        label: folder.isEmpty ? 'Root' : folder,
+        highlighted: dropping,
+        onTap: () => setState(() {
+          if (expanded) {
+            _collapsed.add(folder);
+          } else {
+            _collapsed.remove(folder);
+          }
+        }),
+        leading: [
+          Icon(
+            expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight,
+            size: 14,
+          ),
+          const SizedBox(width: 5),
+          Icon(
+            expanded ? LucideIcons.folderOpen : LucideIcons.folder,
+            size: 16,
+          ),
+        ],
+        trailing: [
+          Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 11,
+              color: ShadTheme.of(context).colorScheme.mutedForeground,
+            ),
+          ),
+          if (folder.isNotEmpty)
+            EditorIconButton(
+              tooltip: 'Delete folder',
+              icon: LucideIcons.trash2,
+              size: 26,
+              onPressed: () => _deleteFolder(folder),
+            ),
+        ],
+      );
+    }
+    final id = sprite.identifier;
+    final label = id.split('/').last;
+    final selected = id == widget.selectionController.selectedSpriteId;
+    return _DraggableSprite(
+      identifier: id,
+      label: label,
+      child: Semantics(
+        selected: selected,
+        child: _TreeTile(
+          label: label,
+          tooltip: id,
+          highlighted: selected || dropping,
+          onTap: () => widget.selectionController.toggle(id),
+          leading: [
+            SizedBox(width: folder.isEmpty ? 4 : 19),
+            const Icon(LucideIcons.image, size: 15),
+          ],
+          trailing: [
+            EditorIconButton(
+              tooltip: 'Remove sprite',
+              icon: LucideIcons.x,
+              size: 26,
+              onPressed: () => widget.onSpriteRemoved(sprite),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TreeTile extends StatelessWidget {
+  const _TreeTile({
+    required this.label,
+    required this.highlighted,
+    required this.onTap,
+    required this.leading,
+    required this.trailing,
+    this.tooltip,
+  });
+
+  final String label;
+  final String? tooltip;
+  final bool highlighted;
+  final VoidCallback onTap;
+  final List<Widget> leading;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ShadTheme.of(context).colorScheme;
+    final radius = BorderRadius.circular(6);
+    return Material(
+      color: highlighted
+          ? colors.primary.withValues(alpha: 0.12)
+          : Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: IconTheme.merge(
+            data: IconThemeData(
+              color: highlighted ? colors.primary : colors.mutedForeground,
+            ),
+            child: Row(
+              children: [
+                ...leading,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Tooltip(
+                    message: tooltip ?? label,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: highlighted
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: highlighted ? colors.primary : colors.foreground,
                       ),
-                      if (_isLoading)
-                        ColoredBox(
-                          color: colorScheme.surface.withValues(alpha: 0.8),
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const CircularProgressIndicator(),
-                                const SizedBox(height: 12),
-                                Text(
-                                  'Loading images...',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
+                ),
+                ...trailing,
+              ],
+            ),
           ),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _DraggableSprite extends StatelessWidget {
+  const _DraggableSprite({
+    required this.identifier,
+    required this.label,
+    required this.child,
+  });
+
+  final String identifier;
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ShadTheme.of(context).colorScheme;
+    final feedback = Material(
+      elevation: 4,
+      color: colors.popover,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            Icon(LucideIcons.image, size: 15, color: colors.primary),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 200),
+              child: Text(label, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
+      ),
+    );
+    final ghost = Opacity(opacity: 0.5, child: child);
+    final platform = Theme.of(context).platform;
+    if (platform == TargetPlatform.android || platform == TargetPlatform.iOS) {
+      return LongPressDraggable<String>(
+        data: identifier,
+        feedback: feedback,
+        childWhenDragging: ghost,
+        child: child,
+      );
+    }
+    return Draggable<String>(
+      data: identifier,
+      feedback: feedback,
+      childWhenDragging: ghost,
+      child: child,
     );
   }
 }
 
 class _CreateFolderDialog extends StatefulWidget {
+  const _CreateFolderDialog();
+
   @override
   State<_CreateFolderDialog> createState() => _CreateFolderDialogState();
 }
 
 class _CreateFolderDialogState extends State<_CreateFolderDialog> {
-  final _controller = TextEditingController();
+  String _name = '';
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  void _submit() {
+    if (_name.isNotEmpty) Navigator.of(context).pop(_name);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('New Folder'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        decoration: const InputDecoration(
-          labelText: 'Folder name',
-          border: OutlineInputBorder(),
-        ),
-        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+    return EditorDialog(
+      title: 'New folder',
+      icon: LucideIcons.folderPlus,
+      width: 380,
+      action: ShadButton(
+        onPressed: _submit,
+        enabled: _name.isNotEmpty,
+        child: const Text('Create'),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+      child: EditorField(
+        label: 'Folder name',
+        child: ShadInput(
+          autofocus: true,
+          autocorrect: false,
+          onChanged: (value) => setState(() => _name = value.trim()),
+          onSubmitted: (_) => _submit(),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text('Create'),
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _FolderSection extends StatefulWidget {
-  const _FolderSection({
-    required this.folder,
-    required this.sprites,
-    required this.onSpriteRemoved,
-    required this.onSpriteSelected,
-    required this.onSpritesDropped,
-    required this.onFolderDeleted,
-    required this.dropHandler,
-    this.selectedSpriteId,
-  });
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.searching});
 
-  final String folder;
-  final List<SpriteEntry> sprites;
-  final String? selectedSpriteId;
-  final void Function(SpriteEntry) onSpriteRemoved;
-  final void Function(String?) onSpriteSelected;
-  final void Function(List<SpriteEntry>) onSpritesDropped;
-  final void Function(String, List<SpriteEntry>) onFolderDeleted;
-  final SpriteDropHandler dropHandler;
-
-  @override
-  State<_FolderSection> createState() => _FolderSectionState();
-}
-
-class _FolderSectionState extends State<_FolderSection> {
-  bool _isExpanded = true;
-  bool _isDraggingOver = false;
-
-  bool get _canDelete => widget.folder.isNotEmpty;
-
-  @override
-  void didUpdateWidget(_FolderSection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final selectedId = widget.selectedSpriteId;
-    if (selectedId != null && selectedId != oldWidget.selectedSpriteId) {
-      final containsSelected =
-          widget.sprites.any((s) => s.identifier == selectedId);
-      if (containsSelected && !_isExpanded) {
-        setState(() => _isExpanded = true);
-      }
-    }
-  }
-
-  Future<void> _handleFolderDrop(DropDoneDetails details) async {
-    final folderPrefix = widget.folder.isEmpty ? null : widget.folder;
-    final entries = await widget.dropHandler.processDropDetails(
-      details,
-      folderPrefix: folderPrefix,
-    );
-    if (entries.isNotEmpty) {
-      widget.onSpritesDropped(entries);
-    }
-  }
-
-  Future<void> _showDeleteConfirmation() async {
-    final spriteCount = widget.sprites.length;
-    final folderName = widget.folder;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Folder'),
-        content: Text(
-          spriteCount == 0
-              ? 'Delete folder "$folderName"?'
-              : 'Delete folder "$folderName" and its $spriteCount sprite${spriteCount == 1 ? '' : 's'}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed ?? false) {
-      widget.onFolderDeleted(widget.folder, widget.sprites);
-    }
-  }
+  final bool searching;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return DropTarget(
-      onDragEntered: (_) => setState(() => _isDraggingOver = true),
-      onDragExited: (_) => setState(() => _isDraggingOver = false),
-      onDragDone: _handleFolderDrop,
-      child: Container(
-        decoration: _isDraggingOver
-            ? BoxDecoration(
-                color: colorScheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colorScheme.primary, width: 2),
-              )
-            : null,
+    final colors = ShadTheme.of(context).colorScheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            InkWell(
-              onTap: () => setState(() => _isExpanded = !_isExpanded),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Icon(
-                      _isExpanded ? Icons.folder_open : Icons.folder,
-                      size: 20,
-                      color: colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        widget.folder.isEmpty ? '(root)' : widget.folder,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
-                            ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Text(
-                      '${widget.sprites.length}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.outline,
-                          ),
-                    ),
-                    const SizedBox(width: 4),
-                    if (_canDelete)
-                      InkWell(
-                        onTap: _showDeleteConfirmation,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Icon(
-                            Icons.delete_outline,
-                            size: 16,
-                            color: colorScheme.outline,
-                          ),
-                        ),
-                      ),
-                    Icon(
-                      _isExpanded ? Icons.expand_less : Icons.expand_more,
-                      size: 20,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_isExpanded && widget.sprites.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 28),
-                child: Column(
-                  children: widget.sprites.map((sprite) {
-                    final filename = sprite.identifier.split('/').last;
-                    final isSelected =
-                        sprite.identifier == widget.selectedSpriteId;
-                    return _SpriteItem(
-                      identifier: sprite.identifier,
-                      filename: filename,
-                      isSelected: isSelected,
-                      onTap: () => widget.onSpriteSelected(
-                        isSelected ? null : sprite.identifier,
-                      ),
-                      onRemove: () => widget.onSpriteRemoved(sprite),
-                    );
-                  }).toList(),
-                ),
-              ),
-            if (_isDraggingOver && widget.sprites.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 28, top: 4, bottom: 4),
-                child: Text(
-                  'Drop files here',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.primary,
-                        fontStyle: FontStyle.italic,
-                      ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SpriteItem extends StatelessWidget {
-  const _SpriteItem({
-    required this.identifier,
-    required this.filename,
-    required this.isSelected,
-    required this.onTap,
-    required this.onRemove,
-  });
-
-  final String identifier;
-  final String filename;
-  final bool isSelected;
-  final VoidCallback onTap;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Draggable<String>(
-      data: identifier,
-      feedback: Material(
-        elevation: 4,
-        borderRadius: BorderRadius.circular(4),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-          decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.image_outlined,
-                size: 16,
-                color: colorScheme.onPrimaryContainer,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                filename,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onPrimaryContainer,
-                    ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      childWhenDragging: Opacity(
-        opacity: 0.5,
-        child: _buildContent(context, colorScheme),
-      ),
-      child: _buildContent(context, colorScheme),
-    );
-  }
-
-  Widget _buildContent(BuildContext context, ColorScheme colorScheme) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-        decoration: isSelected
-            ? BoxDecoration(
-                color: colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(4),
-              )
-            : null,
-        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.image_outlined,
-              size: 16,
-              color: isSelected
-                  ? colorScheme.onPrimaryContainer
-                  : colorScheme.onSurfaceVariant,
+              searching ? LucideIcons.searchX : LucideIcons.folderOpen,
+              size: 28,
+              color: colors.mutedForeground.withValues(alpha: 0.7),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                filename,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: isSelected ? colorScheme.onPrimaryContainer : null,
-                    ),
-                overflow: TextOverflow.ellipsis,
-              ),
+            const SizedBox(height: 12),
+            Text(
+              searching ? 'No matching sprites' : 'No sprites yet',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
             ),
-            InkWell(
-              onTap: onRemove,
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(
-                  Icons.close,
-                  size: 14,
-                  color: isSelected
-                      ? colorScheme.onPrimaryContainer
-                      : colorScheme.outline,
-                ),
-              ),
+            const SizedBox(height: 4),
+            Text(
+              searching
+                  ? 'Try a different search.'
+                  : 'Imported artwork appears here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: colors.mutedForeground),
             ),
           ],
         ),
       ),
     );
-  }
-}
-
-class _EmptyDropZone extends StatelessWidget {
-  const _EmptyDropZone({
-    required this.isDragging,
-    required this.isLoading,
-  });
-
-  final bool isDragging;
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: CustomPaint(
-        painter: _DottedBorderPainter(
-          color: isDragging ? colorScheme.primary : colorScheme.outline,
-          strokeWidth: 2,
-          dashLength: 8,
-          gapLength: 4,
-          borderRadius: 12,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color:
-                isDragging ? colorScheme.primary.withValues(alpha: 0.1) : null,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Center(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: isLoading
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: CircularProgressIndicator(),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Loading images...',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.add_photo_alternate_outlined,
-                            size: 48,
-                            color: isDragging
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Drop images here',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  color: isDragging
-                                      ? colorScheme.primary
-                                      : colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'PNG, JPG, GIF, WebP, BMP, or ZIP',
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: colorScheme.outline,
-                                    ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DottedBorderPainter extends CustomPainter {
-  _DottedBorderPainter({
-    required this.color,
-    required this.strokeWidth,
-    required this.dashLength,
-    required this.gapLength,
-    required this.borderRadius,
-  });
-
-  final Color color;
-  final double strokeWidth;
-  final double dashLength;
-  final double gapLength;
-  final double borderRadius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke;
-
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      Radius.circular(borderRadius),
-    );
-
-    final path = Path()..addRRect(rect);
-    final dashPath = _createDashedPath(path);
-    canvas.drawPath(dashPath, paint);
-  }
-
-  Path _createDashedPath(Path source) {
-    final result = Path();
-    for (final metric in source.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final length = dashLength.clamp(0, metric.length - distance);
-        result.addPath(
-          metric.extractPath(distance, distance + length),
-          Offset.zero,
-        );
-        distance += dashLength + gapLength;
-      }
-    }
-    return result;
-  }
-
-  @override
-  bool shouldRepaint(_DottedBorderPainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.dashLength != dashLength ||
-        oldDelegate.gapLength != gapLength ||
-        oldDelegate.borderRadius != borderRadius;
   }
 }

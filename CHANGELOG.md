@@ -9,7 +9,8 @@
 - Add `SpriteStackPainter` for projecting square slices in a single atlas draw. Atlas painters now accept a filter quality and still default to nearest-neighbour sampling.
 - Build atlases and slice sprite sheets with the shared Dart pipeline, the CLI or Atlas Creator. Edit animation timelines and export frame durations and loop modes with the atlas.
 - Play animations across atlas pages with `AnimatedSprite` and `AnimatedSpriteController`. Preserve fractional milliseconds between ticks and reject nonpositive frame durations.
-- Support the documented `?idea=` links in both gallery entry points. The gallery and editor require Flutter 3.27 or newer.
+- Support the documented `?idea=` links in both gallery entry points. The gallery requires Flutter 3.27 or newer.
+- Redesign Atlas Creator with shadcn_ui, a working sample, file browsing, mobile controls and a searchable animation timeline. Rebuild after changing sources or settings to keep exports current. The editor requires Flutter 3.35 or newer.
 
 ## 0.2.0
 

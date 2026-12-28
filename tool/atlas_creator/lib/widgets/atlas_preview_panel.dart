@@ -1,15 +1,27 @@
 import 'package:atlas_creator/controllers/atlas_selection_controller.dart';
+import 'package:atlas_creator/widgets/editor_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class AtlasPreviewPanel extends StatefulWidget {
   const AtlasPreviewPanel({
     required this.result,
     required this.selectionController,
+    required this.placeholder,
+    required this.empty,
+    required this.animationActive,
+    required this.onAnimations,
+    required this.onInspect,
     super.key,
   });
 
   final AtlasResult? result;
+  final Widget placeholder;
+  final bool empty;
+  final bool animationActive;
+  final VoidCallback? onAnimations;
+  final VoidCallback? onInspect;
   final AtlasSelectionController selectionController;
 
   @override
@@ -18,11 +30,13 @@ class AtlasPreviewPanel extends StatefulWidget {
 
 class _AtlasPreviewPanelState extends State<AtlasPreviewPanel> {
   int _currentPage = 0;
+  final _transform = TransformationController();
 
   @override
   void initState() {
     super.initState();
     widget.selectionController.addListener(_onSelectionChanged);
+    _followSelection();
   }
 
   @override
@@ -30,6 +44,7 @@ class _AtlasPreviewPanelState extends State<AtlasPreviewPanel> {
     super.didUpdateWidget(oldWidget);
     if (widget.result != oldWidget.result) {
       _currentPage = 0;
+      _followSelection();
     }
     if (widget.selectionController != oldWidget.selectionController) {
       oldWidget.selectionController.removeListener(_onSelectionChanged);
@@ -40,313 +55,345 @@ class _AtlasPreviewPanelState extends State<AtlasPreviewPanel> {
   @override
   void dispose() {
     widget.selectionController.removeListener(_onSelectionChanged);
+    _transform.dispose();
     super.dispose();
   }
 
   void _onSelectionChanged() {
-    setState(() {});
+    setState(_followSelection);
   }
+
+  void _followSelection() {
+    final pages = widget.result?.pages;
+    final selected = widget.selectionController.selectedSpriteId;
+    if (pages == null || selected == null) return;
+    final page = pages.indexWhere(
+      (page) => _getSelectedRect(page, selected) != null,
+    );
+    if (page != -1 && page != _currentPage) {
+      _currentPage = page;
+      _transform.value = Matrix4.identity();
+    }
+  }
+
+  Rect _bounds(PackedSprite sprite) => Rect.fromLTWH(
+    sprite.x.toDouble(),
+    sprite.y.toDouble(),
+    sprite.packedWidth.toDouble(),
+    sprite.packedHeight.toDouble(),
+  );
 
   Rect? _getSelectedRect(AtlasPage page, String? selectedId) {
     if (selectedId == null) return null;
-
     for (final sprite in page.packedSprites) {
-      if (sprite.identifier == selectedId) {
-        return Rect.fromLTWH(
-          sprite.x.toDouble(),
-          sprite.y.toDouble(),
-          sprite.packedWidth.toDouble(),
-          sprite.packedHeight.toDouble(),
-        );
-      }
+      if (sprite.identifier == selectedId) return _bounds(sprite);
     }
-
     for (final alias in page.aliases) {
-      if (alias.identifier == selectedId) {
-        final sprite = alias.packedSprite;
-        return Rect.fromLTWH(
-          sprite.x.toDouble(),
-          sprite.y.toDouble(),
-          sprite.packedWidth.toDouble(),
-          sprite.packedHeight.toDouble(),
-        );
-      }
+      if (alias.identifier == selectedId) return _bounds(alias.packedSprite);
     }
-
     return null;
   }
 
   void _handleTap(TapUpDetails details, Size viewSize, AtlasPage page) {
-    final tapX = details.localPosition.dx / viewSize.width * page.width;
-    final tapY = details.localPosition.dy / viewSize.height * page.height;
-
-    String? foundId;
-
-    for (final sprite in page.packedSprites) {
-      final rect = Rect.fromLTWH(
-        sprite.x.toDouble(),
-        sprite.y.toDouble(),
-        sprite.packedWidth.toDouble(),
-        sprite.packedHeight.toDouble(),
-      );
-      if (rect.contains(Offset(tapX, tapY))) {
-        foundId = sprite.identifier;
-        break;
-      }
-    }
-
-    if (foundId == null) {
-      for (final alias in page.aliases) {
-        final sprite = alias.packedSprite;
-        final rect = Rect.fromLTWH(
-          sprite.x.toDouble(),
-          sprite.y.toDouble(),
-          sprite.packedWidth.toDouble(),
-          sprite.packedHeight.toDouble(),
-        );
-        if (rect.contains(Offset(tapX, tapY))) {
-          foundId = alias.identifier;
-          break;
-        }
-      }
-    }
-
+    final point = Offset(
+      details.localPosition.dx * page.width / viewSize.width,
+      details.localPosition.dy * page.height / viewSize.height,
+    );
+    final hit = page.packedSprites
+        .where((sprite) => _bounds(sprite).contains(point))
+        .firstOrNull;
     final controller = widget.selectionController;
-    if (foundId == controller.selectedSpriteId) {
-      controller.select(null);
-    } else if (foundId != null) {
-      controller.select(foundId);
-    } else {
-      controller.select(null);
-    }
+    controller.select(
+      hit?.identifier == controller.selectedSpriteId ? null : hit?.identifier,
+    );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final result = widget.result;
+  void _changePage(int delta) {
+    widget.selectionController.clear();
+    _transform.value = Matrix4.identity();
+    setState(() => _currentPage += delta);
+  }
 
-    if (result == null) {
-      return Center(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.grid_view_outlined,
-                  size: 64,
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Add sprites and click Build Atlas to preview',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+  void _zoom(double factor, Size size) {
+    final current = _transform.value;
+    final old = current.getMaxScaleOnAxis();
+    final next = (old * factor).clamp(.1, 24.0);
+    final center = size.center(Offset.zero);
+    final anchor = _transform.toScene(center);
+    _transform.value = Matrix4.identity()
+      ..translateByDouble(
+        center.dx - anchor.dx * next,
+        center.dy - anchor.dy * next,
+        0,
+        1,
+      )
+      ..scaleByDouble(next, next, 1, 1);
+  }
+
+  Widget _atlas(AtlasPage page) {
+    final selected = widget.selectionController.selectedSpriteId;
+    final rect = _getSelectedRect(page, selected);
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: InteractiveViewer(
+        transformationController: _transform,
+        boundaryMargin: const EdgeInsets.all(double.infinity),
+        maxScale: 24,
+        minScale: .1,
+        child: Center(
+          child: AspectRatio(
+            aspectRatio: page.image.width / page.image.height,
+            child: LayoutBuilder(
+              builder: (context, box) => GestureDetector(
+                onTapUp: (tap) => _handleTap(tap, box.biggest, page),
+                child: Checkerboard(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      RawImage(
+                        image: page.image,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.none,
                       ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final page = result.pages[_currentPage];
-    final imageAspectRatio = page.image.width / page.image.height;
-    final selectedId = widget.selectionController.selectedSpriteId;
-    final selectedRect = _getSelectedRect(page, selectedId);
-
-    return Column(
-      children: [
-        Expanded(
-          child: ColoredBox(
-            color: colorScheme.surfaceContainerLow,
-            child: Center(
-              child: InteractiveViewer(
-                maxScale: 10,
-                minScale: 0.1,
-                child: AspectRatio(
-                  aspectRatio: imageAspectRatio,
-                  child: ClipRect(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        return GestureDetector(
-                          onTapUp: (details) => _handleTap(
-                            details,
-                            constraints.biggest,
-                            page,
-                          ),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              CustomPaint(
-                                painter: _CheckerboardPainter(
-                                  color1: colorScheme.surfaceContainerLow,
-                                  color2: colorScheme.surfaceContainerHigh,
-                                ),
-                              ),
-                              RawImage(
-                                image: page.image,
-                                fit: BoxFit.contain,
-                                filterQuality: FilterQuality.none,
-                              ),
-                              if (selectedRect != null && selectedId != null)
-                                _DraggableSelection(
-                                  spriteId: selectedId,
-                                  rect: selectedRect,
-                                  imageWidth: page.width,
-                                  imageHeight: page.height,
-                                  viewSize: constraints.biggest,
-                                  color: colorScheme.primary,
-                                ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                      if (rect != null && selected != null)
+                        _DraggableSelection(
+                          spriteId: selected,
+                          rect: rect,
+                          imageWidth: page.width,
+                          imageHeight: page.height,
+                          viewSize: box.biggest,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
         ),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainer,
-            border: Border(
-              top: BorderSide(color: colorScheme.outlineVariant),
-            ),
-          ),
-          child: Row(
-            children: [
-              _StatChip(
-                icon: Icons.image,
-                label: 'Sprites',
-                value: '${result.totalSpriteCount}',
-              ),
-              const SizedBox(width: 16),
-              _StatChip(
-                icon: Icons.compress,
-                label: 'Unique',
-                value: '${result.uniqueSpriteCount}',
-              ),
-              if (result.duplicateCount > 0) ...[
-                const SizedBox(width: 16),
-                _StatChip(
-                  icon: Icons.content_copy,
-                  label: 'Duplicates',
-                  value: '${result.duplicateCount}',
-                ),
-              ],
-              const SizedBox(width: 16),
-              _StatChip(
-                icon: Icons.pie_chart,
-                label: 'Efficiency',
-                value:
-                    '${(result.overallEfficiency * 100).toStringAsFixed(1)}%',
-              ),
-              const Spacer(),
-              if (result.pageCount > 1) ...[
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: _currentPage > 0
-                      ? () => setState(() => _currentPage--)
-                      : null,
-                ),
-                Text('Page ${_currentPage + 1} / ${result.pageCount}'),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: _currentPage < result.pageCount - 1
-                      ? () => setState(() => _currentPage++)
-                      : null,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
-}
 
-class _StatChip extends StatelessWidget {
-  const _StatChip({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+  Widget _tab(
+    BuildContext context,
+    String label,
+    IconData icon, {
+    required bool active,
+    required bool compact,
+  }) {
+    final colors = ShadTheme.of(context).colorScheme;
+    return Semantics(
+      selected: active,
+      child: ShadButton.ghost(
+        size: ShadButtonSize.sm,
+        height: 32,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+        leading: compact ? null : Icon(icon, size: 15),
+        backgroundColor: active ? colors.primary.withValues(alpha: .09) : null,
+        foregroundColor: active ? colors.primary : colors.mutedForeground,
+        onPressed: active ? null : widget.onAnimations,
+        child: Text(label),
+      ),
+    );
+  }
 
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
+  Widget _pagination(AtlasResult atlas, bool compact) {
+    final multiple = atlas.pageCount > 1;
+    final theme = ShadTheme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: colorScheme.onSurfaceVariant),
-        const SizedBox(width: 4),
+        if (multiple)
+          EditorIconButton(
+            tooltip: 'Previous page',
+            icon: LucideIcons.chevronLeft,
+            onPressed: _currentPage > 0 ? () => _changePage(-1) : null,
+          ),
         Text(
-          '$label: ',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+          '${compact ? "" : "Page "}${_currentPage + 1} / ${atlas.pageCount}',
+          style: theme.textTheme.muted.copyWith(
+            fontSize: 12,
+            color: theme.colorScheme.mutedForeground,
+          ),
         ),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-        ),
+        if (multiple)
+          EditorIconButton(
+            tooltip: 'Next page',
+            icon: LucideIcons.chevronRight,
+            onPressed: _currentPage + 1 < atlas.pageCount
+                ? () => _changePage(1)
+                : null,
+          ),
       ],
+    );
+  }
+
+  Widget _navigation(BuildContext context, bool compact) {
+    final theme = ShadTheme.of(context);
+    final atlas = widget.result;
+    return Container(
+      height: 50,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.background,
+        border: Border(bottom: BorderSide(color: theme.colorScheme.border)),
+      ),
+      child: Row(
+        spacing: 4,
+        children: [
+          if (atlas == null)
+            Expanded(child: Text('Source images', style: theme.textTheme.small))
+          else ...[
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      _tab(
+                        context,
+                        'Atlas',
+                        LucideIcons.layoutGrid,
+                        active: !widget.animationActive,
+                        compact: compact,
+                      ),
+                      _tab(
+                        context,
+                        'Animations',
+                        LucideIcons.clapperboard,
+                        active: widget.animationActive,
+                        compact: compact,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (!compact || atlas.pageCount > 1) _pagination(atlas, compact),
+          ],
+          if (widget.onInspect != null)
+            EditorIconButton(
+              tooltip: 'Sprite details',
+              icon: LucideIcons.panelRight,
+              onPressed: widget.onInspect,
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final atlas = widget.result;
+    final theme = ShadTheme.of(context);
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      child: Column(
+        children: [
+          if (!widget.empty)
+            LayoutBuilder(
+              builder: (context, box) =>
+                  _navigation(context, box.maxWidth < 510),
+            ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final hidePreview = box.maxHeight < 30;
+                if (hidePreview) return const SizedBox.shrink();
+                final size = Size(
+                  (box.maxWidth - 24).clamp(0, box.maxWidth),
+                  (box.maxHeight - 24).clamp(0, box.maxHeight),
+                );
+                return CustomPaint(
+                  painter: _CanvasGrid(theme.colorScheme.border),
+                  child: atlas == null
+                      ? SizedBox.expand(child: widget.placeholder)
+                      : Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            _atlas(atlas.pages[_currentPage]),
+                            if (box.maxHeight > 135)
+                              Positioned(
+                                bottom: 14,
+                                right: 16,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.card,
+                                    border: Border.all(
+                                      color: theme.colorScheme.border,
+                                    ),
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      EditorIconButton(
+                                        tooltip: 'Zoom out',
+                                        icon: LucideIcons.minus,
+                                        onPressed: () => _zoom(.8, size),
+                                      ),
+                                      ValueListenableBuilder<Matrix4>(
+                                        valueListenable: _transform,
+                                        builder: (context, matrix, _) => SizedBox(
+                                          width: 55,
+                                          child: Text(
+                                            '${(matrix.getMaxScaleOnAxis() * 100).round()}%',
+                                            textAlign: TextAlign.center,
+                                            style: theme.textTheme.small
+                                                .copyWith(fontSize: 12),
+                                          ),
+                                        ),
+                                      ),
+                                      EditorIconButton(
+                                        tooltip: 'Zoom in',
+                                        icon: LucideIcons.plus,
+                                        onPressed: () => _zoom(1.25, size),
+                                      ),
+                                      const SizedBox(
+                                        height: 15,
+                                        child: VerticalDivider(width: 1),
+                                      ),
+                                      EditorIconButton(
+                                        tooltip: 'Fit page',
+                                        icon: LucideIcons.scan,
+                                        onPressed: () => _transform.value =
+                                            Matrix4.identity(),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _CheckerboardPainter extends CustomPainter {
-  _CheckerboardPainter({
-    required this.color1,
-    required this.color2,
-  });
-
-  final Color color1;
-  final Color color2;
-
-  static const double _cellSize = 16;
-
+class _CanvasGrid extends CustomPainter {
+  const _CanvasGrid(this.color);
+  final Color color;
   @override
   void paint(Canvas canvas, Size size) {
-    final paint1 = Paint()..color = color1;
-    final paint2 = Paint()..color = color2;
-
-    final cols = (size.width / _cellSize).ceil();
-    final rows = (size.height / _cellSize).ceil();
-
-    for (var row = 0; row < rows; row++) {
-      for (var col = 0; col < cols; col++) {
-        final isEven = (row + col).isEven;
-        final rect = Rect.fromLTWH(
-          col * _cellSize,
-          row * _cellSize,
-          _cellSize,
-          _cellSize,
-        );
-        canvas.drawRect(rect, isEven ? paint1 : paint2);
+    final pen = Paint()..color = color.withValues(alpha: .74);
+    for (var y = 12.0; y < size.height; y += 24) {
+      for (var x = 12.0; x < size.width; x += 24) {
+        canvas.drawCircle(Offset(x, y), .9, pen);
       }
     }
   }
 
   @override
-  bool shouldRepaint(_CheckerboardPainter oldDelegate) {
-    return color1 != oldDelegate.color1 || color2 != oldDelegate.color2;
-  }
+  bool shouldRepaint(_CanvasGrid oldDelegate) => color != oldDelegate.color;
 }
 
 class _DraggableSelection extends StatelessWidget {
@@ -399,17 +446,13 @@ class _DraggableSelection extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.image_outlined,
-                  size: 16,
-                  color: Colors.white,
-                ),
+                const Icon(Icons.image_outlined, size: 16, color: Colors.black),
                 const SizedBox(width: 8),
                 Text(
                   spriteName,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.white,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: Colors.black),
                 ),
               ],
             ),
@@ -418,9 +461,7 @@ class _DraggableSelection extends StatelessWidget {
         childWhenDragging: CustomPaint(
           painter: _SelectionPainter(color: color.withValues(alpha: 0.3)),
         ),
-        child: CustomPaint(
-          painter: _SelectionPainter(color: color),
-        ),
+        child: CustomPaint(painter: _SelectionPainter(color: color)),
       ),
     );
   }

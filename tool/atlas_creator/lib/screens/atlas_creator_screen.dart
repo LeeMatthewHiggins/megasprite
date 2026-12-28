@@ -1,18 +1,23 @@
-import 'dart:typed_data';
-
 import 'package:atlas_creator/controllers/atlas_selection_controller.dart';
 import 'package:atlas_creator/models/animation_entry.dart';
+import 'package:atlas_creator/models/sprite_entry.dart';
 import 'package:atlas_creator/services/atlas_creator_service.dart';
+import 'package:atlas_creator/services/sprite_drop_handler.dart';
 import 'package:atlas_creator/widgets/animation_timeline_panel.dart';
 import 'package:atlas_creator/widgets/atlas_preview_panel.dart';
 import 'package:atlas_creator/widgets/atlas_settings_dialog.dart';
+import 'package:atlas_creator/widgets/editor_bar.dart';
+import 'package:atlas_creator/widgets/editor_dialog.dart';
 import 'package:atlas_creator/widgets/export_dialog.dart';
+import 'package:atlas_creator/widgets/sprite_drop_zone.dart';
 import 'package:atlas_creator/widgets/sprite_file_tree.dart';
 import 'package:atlas_creator/widgets/sprite_info_panel.dart';
 import 'package:atlas_creator/widgets/sprite_sheet_import_wizard.dart';
 import 'package:atlas_creator/widgets/sprite_sheet_prompt_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:megasprite/megasprite.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 // A short viewport can push the upper limit below the minimum.
 double clampAnimationPanelHeight({
@@ -37,10 +42,14 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
   static const double _minAnimationPanelHeight = 150;
   static const double _minTopAreaHeight = 200;
   static const double _resizeHandleHeight = 8;
-  static const double _bottomToolbarHeightEstimate = 56;
 
   double _animationPanelHeight = _defaultAnimationPanelHeight;
 
+  final _scaffold = GlobalKey<ScaffoldState>();
+  bool _drawerOpen = false;
+  bool _isExporting = false;
+  bool _importing = false;
+  bool get _busy => _isBuilding || _importing || _isExporting;
   final _service = AtlasCreatorService();
   final _sprites = <SpriteEntry>[];
   final _emptyFolders = <String>{};
@@ -54,19 +63,110 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
   int? _timelineFocusIndex;
   int _timelineSession = 0;
 
-  AtlasSizePreset _sizePreset = AtlasSizePreset.size4k;
-  int _padding = 1;
-  bool _allowRotation = true;
-  int _trimTolerance = 0;
-  PackingAlgorithm _packingAlgorithm = PackingAlgorithm.maxRectsBssf;
-  double _scalePercent = 100;
+  AtlasSettings _settings = const AtlasSettings(
+    sizePreset: AtlasSizePreset.size4k,
+    padding: 1,
+    allowRotation: true,
+    trimTolerance: 0,
+    packingAlgorithm: PackingAlgorithm.maxRectsBssf,
+    scalePercent: 100,
+  );
+  AtlasSettings? _beforeSample;
+
+  void _restoreSettings() {
+    if (_beforeSample != null) _settings = _beforeSample!;
+    _beforeSample = null;
+  }
+
+  void _notify(String message) {
+    if (!mounted) return;
+    ShadToaster.of(context).show(ShadToast(title: Text(message)));
+  }
+
+  Future<void> _readFiles(Future<List<SpriteEntry>?> Function() read) async {
+    if (_busy) return;
+    setState(() => _importing = true);
+    try {
+      final entries = await read();
+      if (!mounted || entries == null) return;
+      if (entries.isEmpty) {
+        _notify('No supported images found. Try a PNG or a ZIP of images.');
+        return;
+      }
+      await _onSpritesAdded(entries);
+    } on Exception catch (e) {
+      _notify('Could not import images. $e');
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  Future<void> _sample() async {
+    if (_busy || _sprites.isNotEmpty) return;
+    setState(() => _importing = true);
+    try {
+      const names = [
+        'chest',
+        'coin',
+        'crystal',
+        'heart',
+        'potion',
+        'star',
+        'slime_1',
+        'slime_2',
+        'slime_3',
+      ];
+      final entries = await Future.wait(
+        names.map((name) async {
+          final bytes = await rootBundle.load('assets/sample/$name.png');
+          return SpriteEntry(
+            identifier: '$name.png',
+            bytes: Uint8List.sublistView(bytes),
+          );
+        }),
+      );
+      if (!mounted) return;
+      _beforeSample = _settings;
+      _settings = const AtlasSettings(
+        sizePreset: AtlasSizePreset.size512,
+        padding: 4,
+        allowRotation: false,
+        trimTolerance: 0,
+        packingAlgorithm: PackingAlgorithm.maxRectsBssf,
+        scalePercent: 100,
+      );
+      _addSprites(entries);
+      _animations.add(
+        AnimationEntry(
+          name: 'Idle',
+          frameRate: 6,
+          loopMode: LoopMode.pingPong,
+          frames: [
+            for (final name in names.skip(6))
+              AnimationFrameEntry(spriteIdentifier: '$name.png'),
+          ],
+        ),
+      );
+      await _buildAtlas();
+    } on Exception catch (e) {
+      _notify('Could not load the sample. $e');
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  void _invalidate() {
+    _result?.dispose();
+    _result = null;
+    _error = null;
+  }
 
   Future<void> _onSpritesAdded(List<SpriteEntry> entries) async {
     if (entries.length == 1) {
       final entry = entries.single;
       final fileName = entry.identifier.split('/').last;
-      final isSpriteSheet = await showSpriteSheetPrompt(context, fileName);
-      if (!mounted) return;
+      final isSpriteSheet = await chooseSpriteSheetImport(context, fileName);
+      if (!mounted || isSpriteSheet == null) return;
       if (isSpriteSheet) {
         await _importSpriteSheet(entry);
         return;
@@ -75,10 +175,19 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
     _addSprites(entries);
   }
 
-  void _addSprites(List<SpriteEntry> entries) {
+  bool _addSprites(List<SpriteEntry> entries) {
+    final ids = _sprites.map((sprite) => sprite.identifier).toSet();
+    for (final entry in entries) {
+      if (!ids.add(entry.identifier)) {
+        _notify(
+          'Already in use: ${entry.identifier}. Rename the duplicate and import again.',
+        );
+        return false;
+      }
+    }
     setState(() {
+      _invalidate();
       _sprites.addAll(entries);
-      _error = null;
       for (final entry in entries) {
         final parts = entry.identifier.split('/');
         if (parts.length > 1) {
@@ -87,6 +196,7 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
         }
       }
     });
+    return true;
   }
 
   Future<void> _importSpriteSheet(SpriteEntry entry) async {
@@ -96,7 +206,7 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
     );
     if (import == null || !mounted) return;
 
-    _addSprites(import.entries);
+    if (!_addSprites(import.entries)) return;
 
     if (!import.createAnimation) return;
 
@@ -134,30 +244,55 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
     });
   }
 
-  void _onFolderDeleted(String folderName, List<SpriteEntry> spritesInFolder) {
+  void _remove(List<SpriteEntry> entries, {String? folder}) {
+    final ids = entries.map((e) => e.identifier).toSet();
+    if (ids.contains(_selectionController.selectedSpriteId)) {
+      _selectionController.clear();
+    }
     setState(() {
-      _emptyFolders.remove(folderName);
-      for (final sprite in spritesInFolder) {
-        _sprites.remove(sprite);
+      if (folder != null) _emptyFolders.remove(folder);
+      if (ids.isEmpty) return;
+      _invalidate();
+      _sprites.removeWhere((sprite) => ids.contains(sprite.identifier));
+      for (final animation in _animations) {
+        animation.frames.removeWhere(
+          (frame) => ids.contains(frame.spriteIdentifier),
+        );
+      }
+      if (_sprites.isEmpty) {
+        _restoreSettings();
+        _animations.clear();
+        _showAnimationPanel = false;
+        _timelineFocusIndex = null;
       }
     });
   }
 
-  void _onSpriteRemoved(SpriteEntry entry) {
-    setState(() {
-      _sprites.remove(entry);
-    });
-  }
-
-  void _clearSprites() {
+  Future<void> _clearSprites() async {
+    final clear = await showDialog<bool>(
+      context: context,
+      builder: (context) => EditorDialog(
+        title: 'Clear workspace?',
+        icon: LucideIcons.trash2,
+        action: ShadButton.destructive(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Clear workspace'),
+        ),
+        child: const Text(
+          'This removes all sprites, folders and animations from the editor. Your original files stay on disk.',
+        ),
+      ),
+    );
+    if (!mounted || clear != true) return;
+    _scaffold.currentState?.closeDrawer();
     _selectionController.clear();
     setState(() {
+      _restoreSettings();
       _sprites.clear();
       _emptyFolders.clear();
       _animations.clear();
-      _result?.dispose();
-      _result = null;
-      _error = null;
+      _invalidate();
+      _timelineFocusIndex = null;
       _showAnimationPanel = false;
     });
   }
@@ -180,12 +315,12 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
 
       final progressStream = _service.buildAtlasWithProgress(
         sprites: sourceSprites,
-        sizePreset: _sizePreset,
-        padding: _padding,
-        allowRotation: _allowRotation,
-        trimTolerance: _trimTolerance,
-        packingAlgorithm: _packingAlgorithm,
-        scalePercent: _scalePercent,
+        sizePreset: _settings.sizePreset,
+        padding: _settings.padding,
+        allowRotation: _settings.allowRotation,
+        trimTolerance: _settings.trimTolerance,
+        packingAlgorithm: _settings.packingAlgorithm,
+        scalePercent: _settings.scalePercent,
       );
 
       await for (final progress in progressStream) {
@@ -239,11 +374,20 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
         .map((a) => a.toDescriptor())
         .toList();
 
-    await _service.exportAtlas(
-      _result!,
-      settings,
-      animations: animationDescriptors,
-    );
+    setState(() => _isExporting = true);
+    try {
+      if (await _service.exportAtlas(
+        _result!,
+        settings,
+        animations: animationDescriptors,
+      )) {
+        _notify('Exported ${settings.baseName}.');
+      }
+    } on Exception catch (e) {
+      _notify('Could not export the atlas. $e');
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
   }
 
   @override
@@ -262,6 +406,9 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
   }
 
   void _onSelectionChanged() {
+    if (_selectionController.selectedSpriteId != null) {
+      _scaffold.currentState?.closeDrawer();
+    }
     setState(() {});
   }
 
@@ -269,23 +416,28 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
     final settings = await showDialog<AtlasSettings>(
       context: context,
       builder: (context) => AtlasSettingsDialog(
-        sizePreset: _sizePreset,
-        padding: _padding,
-        allowRotation: _allowRotation,
-        trimTolerance: _trimTolerance,
-        packingAlgorithm: _packingAlgorithm,
-        scalePercent: _scalePercent,
+        sizePreset: _settings.sizePreset,
+        padding: _settings.padding,
+        allowRotation: _settings.allowRotation,
+        trimTolerance: _settings.trimTolerance,
+        packingAlgorithm: _settings.packingAlgorithm,
+        scalePercent: _settings.scalePercent,
       ),
     );
 
     if (mounted && settings != null) {
+      if (_settings.sizePreset == settings.sizePreset &&
+          _settings.padding == settings.padding &&
+          _settings.allowRotation == settings.allowRotation &&
+          _settings.trimTolerance == settings.trimTolerance &&
+          _settings.packingAlgorithm == settings.packingAlgorithm &&
+          _settings.scalePercent == settings.scalePercent) {
+        return;
+      }
       setState(() {
-        _sizePreset = settings.sizePreset;
-        _padding = settings.padding;
-        _allowRotation = settings.allowRotation;
-        _trimTolerance = settings.trimTolerance;
-        _packingAlgorithm = settings.packingAlgorithm;
-        _scalePercent = settings.scalePercent;
+        _invalidate();
+        _settings = settings;
+        _beforeSample = null;
       });
     }
   }
@@ -301,177 +453,227 @@ class _AtlasCreatorScreenState extends State<AtlasCreatorScreen> {
     });
   }
 
+  void _openFiles() {
+    _scaffold.currentState?.closeDrawer();
+    _readFiles(pickSprites);
+  }
+
+  Widget _tree() => SpriteFileTree(
+    sprites: _sprites,
+    selectionController: _selectionController,
+    onSpriteRemoved: (entry) => _remove([entry]),
+    onSpritesAdded: (entries) {
+      if (_busy) return;
+      _scaffold.currentState?.closeDrawer();
+      _onSpritesAdded(entries);
+    },
+    emptyFolders: _emptyFolders,
+    onFolderCreated: _onFolderCreated,
+    onFolderDeleted: (folder, sprites) => _remove(sprites, folder: folder),
+    onImport: _openFiles,
+    onClear: _clearSprites,
+  );
+
+  Widget _inspector() => SpriteInfoPanel(
+    sprites: _sprites,
+    selectionController: _selectionController,
+    result: _result,
+    atlasSizePreset: _settings.sizePreset,
+    onClose: () {
+      _scaffold.currentState?.closeEndDrawer();
+      _selectionController.clear();
+    },
+  );
+
+  Widget _preview(bool inlineInspector) {
+    final selected = _selectionController.selectedSpriteId;
+    if (_isBuilding) return _BuildProgressView(progress: _buildProgress);
+    return SpriteDropZone(
+      onDrop: _busy || _drawerOpen || ModalRoute.isCurrentOf(context) == false
+          ? null
+          : (files) =>
+                _readFiles(() => SpriteDropHandler().processDropDetails(files)),
+      child: AtlasPreviewPanel(
+        result: _result,
+        selectionController: _selectionController,
+        onInspect: !inlineInspector && selected != null
+            ? () => _scaffold.currentState?.openEndDrawer()
+            : null,
+        animationActive: _showAnimationPanel,
+        onAnimations: _result == null
+            ? null
+            : () => setState(() => _showAnimationPanel = !_showAnimationPanel),
+        empty: _sprites.isEmpty,
+        placeholder: _sprites.isEmpty
+            ? ImportArtwork(onImport: _openFiles, onSample: _sample)
+            : SourceGallery(
+                sprites: _sprites,
+                selected: selected,
+                onSelect: _selectionController.toggle,
+              ),
+      ),
+    );
+  }
+
+  Widget _layout(BoxConstraints space, bool sidebar, bool inlineInspector) {
+    final maxHeight = space.maxHeight - _minTopAreaHeight - _resizeHandleHeight;
+    final show = _showAnimationPanel && _result != null && !_isBuilding;
+    final stacked = !sidebar || maxHeight < _minAnimationPanelHeight;
+    final timelineHeight = show
+        ? stacked
+              ? (space.maxHeight - 50).clamp(0.0, space.maxHeight)
+              : _animationPanelHeight.clamp(_minAnimationPanelHeight, maxHeight)
+        : 0.0;
+    return Column(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              if (sidebar) ...[
+                SizedBox(
+                  width: space.maxWidth >= 1040 ? 266 : 222,
+                  child: _tree(),
+                ),
+                const VerticalDivider(width: 1),
+              ],
+              Expanded(child: _preview(inlineInspector)),
+              if (inlineInspector &&
+                  _selectionController.selectedSpriteId != null) ...[
+                const VerticalDivider(width: 1),
+                SizedBox(width: 268, child: _inspector()),
+              ],
+            ],
+          ),
+        ),
+        if (show) ...[
+          if (!stacked)
+            _AnimationPanelResizeHandle(
+              onDragDelta: (delta) => _onAnimationPanelResize(delta, maxHeight),
+            ),
+          SizedBox(
+            height: timelineHeight,
+            child: AnimationTimelinePanel(
+              key: ValueKey(_timelineSession),
+              animations: _animations,
+              sprites: _sprites,
+              result: _result,
+              initialSelectedIndex: _timelineFocusIndex,
+              onAnimationsChanged: () => setState(() {}),
+              onClose: () => setState(() => _showAnimationPanel = false),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  String get _status {
+    if (_isBuilding) return 'Building atlas…';
+    if (_isExporting) return 'Exporting…';
+    if (_importing) return 'Reading images…';
+    if (_sprites.isEmpty) return 'Ready to import';
+    final count = _sprites.length;
+    final sprites = '$count ${count == 1 ? 'sprite' : 'sprites'}';
+    final atlas = _result;
+    if (atlas == null) {
+      return '$sprites  ·  Build the atlas to animate or export';
+    }
+    final efficiency = (atlas.overallEfficiency * 100).toStringAsFixed(1);
+    final duplicates = atlas.duplicateCount;
+    final unique = duplicates > 0
+        ? '  ·  ${atlas.uniqueSpriteCount} unique  ·  $duplicates duplicate${duplicates == 1 ? "" : "s"}'
+        : '';
+    return '$sprites$unique  ·  $efficiency% packed';
+  }
+
+  void _drawerChanged(bool open) => setState(() => _drawerOpen = open);
+
+  Widget _header(bool sidebar) {
+    final hasSprites = _sprites.isNotEmpty;
+    final active = _result != null;
+    return EditorBar(
+      onLibrary: sidebar ? null : () => _scaffold.currentState?.openDrawer(),
+      onSettings: _showSettingsDialog,
+      onImport: _openFiles,
+      onBuild: hasSprites && !_busy ? _buildAtlas : null,
+      onExport: active && !_busy ? _exportAtlas : null,
+      hasSprites: hasSprites,
+      hasResult: active,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final showAnimationPanel = _showAnimationPanel && _result != null;
-
+    final size = MediaQuery.sizeOf(context);
+    final sidebar = size.width >= 760;
+    final inlineInspector = size.width >= 1040;
+    final active = _result != null;
+    final scale =
+        _settings.scalePercent == _settings.scalePercent.roundToDouble()
+        ? _settings.scalePercent.round().toString()
+        : _settings.scalePercent.toString();
     return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final maxAnimationPanelHeight = constraints.maxHeight -
-              _minTopAreaHeight -
-              _resizeHandleHeight -
-              _bottomToolbarHeightEstimate;
-          final animationPanelHeight = _animationPanelHeight.clamp(
-            _minAnimationPanelHeight,
-            maxAnimationPanelHeight < _minAnimationPanelHeight
-                ? _minAnimationPanelHeight
-                : maxAnimationPanelHeight,
-          );
-
-          return Column(
+      key: _scaffold,
+      onDrawerChanged: _drawerChanged,
+      onEndDrawerChanged: _drawerChanged,
+      drawerEnableOpenDragGesture: !_busy,
+      endDrawerEnableOpenDragGesture: !_busy,
+      drawer: sidebar ? null : Drawer(child: SafeArea(child: _tree())),
+      endDrawer:
+          inlineInspector || _selectionController.selectedSpriteId == null
+          ? null
+          : Drawer(child: SafeArea(child: _inspector())),
+      body: SafeArea(
+        child: AbsorbPointer(
+          absorbing: _busy,
+          child: Column(
             children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 320,
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: SpriteFileTree(
-                              sprites: _sprites,
-                              selectionController: _selectionController,
-                              onSpriteRemoved: _onSpriteRemoved,
-                              onSpritesAdded: _onSpritesAdded,
-                              emptyFolders: _emptyFolders,
-                              onFolderCreated: _onFolderCreated,
-                              onFolderDeleted: _onFolderDeleted,
-                            ),
+              _header(sidebar),
+              const Divider(height: 1),
+              if (_isExporting || _importing && !_isBuilding)
+                const LinearProgressIndicator(minHeight: 2),
+              if (_error != null)
+                Container(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onErrorContainer,
                           ),
-                          if (_sprites.isNotEmpty || _emptyFolders.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Row(
-                                children: [
-                                  TextButton.icon(
-                                    onPressed:
-                                        _isBuilding ? null : _clearSprites,
-                                    icon: const Icon(Icons.clear_all),
-                                    label: const Text('Clear'),
-                                  ),
-                                  const Spacer(),
-                                  Text('${_sprites.length} sprites'),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const VerticalDivider(width: 1),
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          if (_isBuilding)
-                            _BuildProgressView(progress: _buildProgress)
-                          else if (_error != null)
-                            Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Text(
-                                  _error!,
-                                  style: TextStyle(
-                                    color: colorScheme.error,
-                                  ),
-                                ),
-                              ),
-                            )
-                          else
-                            AtlasPreviewPanel(
-                              result: _result,
-                              selectionController: _selectionController,
-                            ),
-                          Positioned(
-                            top: 16,
-                            right: 16,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                FloatingActionButton.small(
-                                  heroTag: 'settings',
-                                  onPressed: _showSettingsDialog,
-                                  tooltip: 'Atlas Settings',
-                                  child: const Icon(Icons.settings),
-                                ),
-                                const SizedBox(width: 8),
-                                FloatingActionButton.small(
-                                  heroTag: 'build',
-                                  onPressed: _sprites.isNotEmpty && !_isBuilding
-                                      ? _buildAtlas
-                                      : null,
-                                  tooltip: 'Build Atlas',
-                                  backgroundColor:
-                                      _sprites.isNotEmpty && !_isBuilding
-                                          ? null
-                                          : colorScheme.surfaceContainerHighest,
-                                  child: const Icon(Icons.build),
-                                ),
-                                const SizedBox(width: 8),
-                                FloatingActionButton.small(
-                                  heroTag: 'export',
-                                  onPressed: _result != null && !_isBuilding
-                                      ? _exportAtlas
-                                      : null,
-                                  tooltip: 'Export Atlas',
-                                  backgroundColor:
-                                      _result != null && !_isBuilding
-                                          ? null
-                                          : colorScheme.surfaceContainerHighest,
-                                  child: const Icon(Icons.download),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_selectionController.selectedSpriteId != null) ...[
-                      const VerticalDivider(width: 1),
-                      SizedBox(
-                        width: 280,
-                        child: SpriteInfoPanel(
-                          sprites: _sprites,
-                          selectionController: _selectionController,
-                          result: _result,
-                          atlasSizePreset: _sizePreset,
-                          onClose: _selectionController.clear,
                         ),
                       ),
+                      IconButton(
+                        tooltip: 'Dismiss',
+                        icon: const Icon(LucideIcons.x),
+                        onPressed: () => setState(() => _error = null),
+                      ),
                     ],
-                  ],
-                ),
-              ),
-              if (showAnimationPanel) ...[
-                _AnimationPanelResizeHandle(
-                  onDragDelta: (deltaY) => _onAnimationPanelResize(
-                    deltaY,
-                    maxAnimationPanelHeight,
                   ),
                 ),
-                SizedBox(
-                  height: animationPanelHeight,
-                  child: AnimationTimelinePanel(
-                    key: ValueKey('timeline_$_timelineSession'),
-                    animations: _animations,
-                    sprites: _sprites,
-                    result: _result,
-                    initialSelectedIndex: _timelineFocusIndex,
-                    onAnimationsChanged: () => setState(() {}),
-                    onClose: () => setState(() => _showAnimationPanel = false),
-                  ),
-                ),
-              ],
-              _BottomToolbar(
-                showAnimationPanel: _showAnimationPanel,
-                hasResult: _result != null,
-                onToggleAnimationPanel: () => setState(
-                  () => _showAnimationPanel = !_showAnimationPanel,
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, space) =>
+                      _layout(space, sidebar, inlineInspector),
                 ),
               ),
+              if (size.height > 520)
+                EditorStatus(
+                  ready: active,
+                  message: _status,
+                  settings:
+                      '${_settings.packingAlgorithm.label}  ·  ${_settings.sizePreset.dimension} × ${_settings.sizePreset.dimension}  ·  ${_settings.padding} px padding  ·  $scale% scale',
+                ),
             ],
-          );
-        },
+          ),
+        ),
       ),
     );
   }
@@ -511,132 +713,44 @@ class _AnimationPanelResizeHandle extends StatelessWidget {
   }
 }
 
-class _BottomToolbar extends StatelessWidget {
-  const _BottomToolbar({
-    required this.showAnimationPanel,
-    required this.hasResult,
-    required this.onToggleAnimationPanel,
-  });
-
-  final bool showAnimationPanel;
-  final bool hasResult;
-  final VoidCallback onToggleAnimationPanel;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainer,
-        border: Border(
-          top: BorderSide(color: colorScheme.outlineVariant),
-        ),
-      ),
-      child: Row(
-        children: [
-          TextButton.icon(
-            onPressed: hasResult ? onToggleAnimationPanel : null,
-            icon: Icon(
-              showAnimationPanel
-                  ? Icons.keyboard_arrow_down
-                  : Icons.keyboard_arrow_up,
-            ),
-            label: Text(
-              showAnimationPanel ? 'Hide Animations' : 'Show Animations',
-            ),
-            style: TextButton.styleFrom(
-              foregroundColor: showAnimationPanel ? colorScheme.primary : null,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _BuildProgressView extends StatelessWidget {
   const _BuildProgressView({required this.progress});
-
   final AtlasBuildProgress? progress;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final prog = progress;
-
-    if (prog == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
+    final p = progress;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 200,
-              height: 200,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox(
-                    width: 160,
-                    height: 160,
-                    child: CircularProgressIndicator(
-                      value: prog.progress,
-                      strokeWidth: 8,
-                      backgroundColor: colorScheme.surfaceContainerHighest,
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${(prog.progress * 100).toInt()}%',
-                        style: Theme.of(context).textTheme.headlineLarge,
-                      ),
-                      Text(
-                        '${prog.current} / ${prog.total}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              prog.phaseLabel,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            if (prog.message != null) ...[
-              const SizedBox(height: 8),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: SizedBox(
+          width: 300,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Text(
-                prog.message!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                overflow: TextOverflow.ellipsis,
+                p?.phaseLabel ?? 'Building atlas',
+                style: ShadTheme.of(context).textTheme.large,
               ),
+              const SizedBox(height: 14),
+              LinearProgressIndicator(value: p?.progress),
+              if (p != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '${p.current} / ${p.total}   ·   ${(p.progress * 100).round()}%',
+                  style: ShadTheme.of(context).textTheme.muted,
+                ),
+                if (p.message != null)
+                  Text(
+                    p.message!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
-}
-
-class SpriteEntry {
-  SpriteEntry({
-    required this.identifier,
-    required this.bytes,
-  });
-
-  final String identifier;
-  final Uint8List bytes;
 }

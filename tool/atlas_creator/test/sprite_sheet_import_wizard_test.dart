@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
-import 'package:atlas_creator/screens/atlas_creator_screen.dart';
+import 'package:atlas_creator/models/sprite_entry.dart';
 import 'package:atlas_creator/widgets/sprite_sheet_import_wizard.dart';
 import 'package:atlas_creator/widgets/sprite_sheet_prompt_dialog.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+
+import 'dialog_tester.dart';
 
 Uint8List _stripSheet({required int frames, required int cellSize}) {
   final image = img.Image(
@@ -26,73 +27,41 @@ Uint8List _stripSheet({required int frames, required int cellSize}) {
   return img.encodePng(image);
 }
 
-Future<T? Function()> _showFromButton<T>(
-  WidgetTester tester,
-  Future<T?> Function(BuildContext context) show,
-) async {
-  T? result;
-  await tester.pumpWidget(
-    MaterialApp(
-      home: Builder(
-        builder: (context) => Center(
-          child: ElevatedButton(
-            onPressed: () async => result = await show(context),
-            child: const Text('open'),
-          ),
-        ),
-      ),
+Future<DialogResult<SpriteSheetImportResult>> _openSheet(
+  WidgetTester tester, {
+  String identifier = 'sheet.png',
+  Uint8List? bytes,
+}) => showEditorDialog<SpriteSheetImportResult>(
+  tester,
+  SpriteSheetImportWizard(
+    entry: SpriteEntry(
+      identifier: identifier,
+      bytes: bytes ?? _stripSheet(frames: 4, cellSize: 16),
     ),
-  );
-  await tester.tap(find.text('open'));
-  await tester.pumpAndSettle();
-  return () => result;
-}
+  ),
+);
 
 void main() {
   group('SpriteSheetImportWizard', () {
-    testWidgets('guesses a square-cell grid and imports frames',
-        (tester) async {
-      final entry = SpriteEntry(
+    testWidgets('guesses square cells and imports in row order', (
+      tester,
+    ) async {
+      final result = await _openSheet(
+        tester,
         identifier: 'enemies/slime_walk.png',
-        bytes: _stripSheet(frames: 4, cellSize: 16),
       );
-
-      SpriteSheetImportResult? result;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => Center(
-              child: ElevatedButton(
-                onPressed: () async {
-                  result = await showDialog<SpriteSheetImportResult>(
-                    context: context,
-                    builder: (context) => SpriteSheetImportWizard(entry: entry),
-                  );
-                },
-                child: const Text('open'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Import Sprite Sheet'), findsOneWidget);
-      expect(
-        find.widgetWithText(TextField, 'enemies/slime_walk'),
-        findsOneWidget,
-      );
-      expect(find.text('Import 4 frames'), findsOneWidget);
+      expect(find.text('Import sprite sheet'), findsOneWidget);
+      expect(find.text('enemies/slime_walk'), findsOneWidget);
+      expect(find.textContaining('16 × 16 px per frame'), findsOneWidget);
 
       await tester.tap(find.text('Import 4 frames'));
       await tester.pumpAndSettle();
 
-      expect(result, isNotNull);
-      expect(result!.animationName, 'slime_walk');
-      expect(result!.createAnimation, isTrue);
+      final sheet = (await result.value)!;
+      expect(sheet.animationName, 'slime_walk');
+      expect(sheet.createAnimation, isTrue);
       expect(
-        result!.entries.map((e) => e.identifier),
+        sheet.entries.map((entry) => entry.identifier),
         equals([
           'enemies/slime_walk/0_0',
           'enemies/slime_walk/0_1',
@@ -102,115 +71,111 @@ void main() {
       );
     });
 
-    testWidgets(
-        'reports createAnimation as false when the checkbox is unchecked',
-        (tester) async {
-      final entry = SpriteEntry(
-        identifier: 'icons/batch.png',
-        bytes: _stripSheet(frames: 4, cellSize: 16),
-      );
-
-      SpriteSheetImportResult? result;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => Center(
-              child: ElevatedButton(
-                onPressed: () async {
-                  result = await showDialog<SpriteSheetImportResult>(
-                    context: context,
-                    builder: (context) => SpriteSheetImportWizard(entry: entry),
-                  );
-                },
-                child: const Text('open'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
+    testWidgets('imports unrelated sprites on a short phone', (tester) async {
+      phoneSize(tester);
+      final result = await _openSheet(tester);
+      final option = find.text('Create animation');
+      await tester.ensureVisible(option);
+      await tester.tap(option);
       await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Create animation from these frames'));
-      await tester.pumpAndSettle();
-
       await tester.tap(find.text('Import 4 frames'));
       await tester.pumpAndSettle();
 
-      expect(result, isNotNull);
-      expect(result!.createAnimation, isFalse);
-      expect(result!.entries, hasLength(4));
+      final sheet = (await result.value)!;
+      expect(sheet.createAnimation, isFalse);
+      expect(sheet.entries, hasLength(4));
     });
 
-    testWidgets('updates frame count when the grid changes', (tester) async {
-      final entry = SpriteEntry(
-        identifier: 'sheet.png',
-        bytes: _stripSheet(frames: 4, cellSize: 8),
-      );
-
-      await _showFromButton(
-        tester,
-        (context) => showDialog<SpriteSheetImportResult>(
-          context: context,
-          builder: (context) => SpriteSheetImportWizard(entry: entry),
-        ),
-      );
-
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Columns').first,
-        '2',
-      );
+    testWidgets('keeps names and updates preview when the grid changes', (
+      tester,
+    ) async {
+      final result = await _openSheet(tester);
+      await tester.enterText(inputFor('Name'), '  player/hit  ');
+      await tester.enterText(inputFor('Columns'), '3');
       await tester.pumpAndSettle();
-
-      expect(find.text('Import 2 frames'), findsOneWidget);
+      expect(find.text('Import 3 frames'), findsOneWidget);
+      expect(find.textContaining('Red edges'), findsOneWidget);
+      await tester.tap(find.byTooltip('Decrease columns'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Red edges'), findsNothing);
+      await tester.tap(find.text('Import 2 frames'));
+      await tester.pumpAndSettle();
+      final sheet = (await result.value)!;
+      expect(sheet.animationName, 'hit');
+      expect(sheet.entries.last.identifier, 'player/hit/0_1');
     });
 
-    testWidgets('disables import while the grid is invalid', (tester) async {
-      final entry = SpriteEntry(
-        identifier: 'sheet.png',
-        bytes: _stripSheet(frames: 2, cellSize: 8),
-      );
-
-      await _showFromButton(
-        tester,
-        (context) => showDialog<SpriteSheetImportResult>(
-          context: context,
-          builder: (context) => SpriteSheetImportWizard(entry: entry),
-        ),
-      );
-
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Columns').first,
-        '',
-      );
+    testWidgets('disables import for invalid names and grids', (tester) async {
+      await _openSheet(tester);
+      await tester.enterText(inputFor('Name'), '   ');
       await tester.pumpAndSettle();
+      expect(buttonEnabled(tester, 'Import 4 frames'), isFalse);
+      await tester.enterText(inputFor('Name'), 'walk');
+      for (final value in ['', '0', '65', '257']) {
+        await tester.enterText(inputFor('Columns'), value);
+        await tester.pumpAndSettle();
+        expect(buttonEnabled(tester, 'Import'), isFalse);
+      }
+      await tester.enterText(inputFor('Columns'), '1');
+      await tester.pumpAndSettle();
+      expect(buttonEnabled(tester, 'Import 1 frame'), isTrue);
+    });
 
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Import'),
+    testWidgets('can keep transparent frames after an empty import', (
+      tester,
+    ) async {
+      final bytes = img.encodePng(
+        img.Image(width: 16, height: 8, numChannels: 4),
       );
-      expect(button.onPressed, isNull);
+      final result = await _openSheet(tester, bytes: bytes);
+      await tester.tap(find.text('Import 2 frames'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('All frames are transparent'), findsOneWidget);
+      await tester.tap(find.text('Skip empty frames'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('All frames are transparent'), findsNothing);
+      await tester.tap(find.text('Import 2 frames'));
+      await tester.pumpAndSettle();
+      expect((await result.value)!.entries, hasLength(2));
+    });
+
+    testWidgets('invalid images cannot be imported', (tester) async {
+      final result = await _openSheet(tester, bytes: Uint8List(3));
+      expect(find.text('Could not decode this image.'), findsOneWidget);
+      expect(buttonEnabled(tester, 'Import'), isFalse);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await result.value, isNull);
     });
   });
 
-  group('showSpriteSheetPrompt', () {
-    testWidgets('returns true for sprite sheet and false otherwise',
-        (tester) async {
-      final saidYes = await _showFromButton<bool>(
-        tester,
-        (context) async => showSpriteSheetPrompt(context, 'walk.png'),
-      );
-      expect(find.text('Is "walk.png" a sprite sheet?'), findsOneWidget);
-      await tester.tap(find.text('Yes, import as sprite sheet'));
-      await tester.pumpAndSettle();
-      expect(saidYes(), isTrue);
+  group('chooseSpriteSheetImport', () {
+    for (final choice in {
+      'Sprite sheet': true,
+      'Single sprite': false,
+      'Cancel': null,
+    }.entries) {
+      testWidgets('returns ${choice.value} for ${choice.key}', (tester) async {
+        phoneSize(tester);
+        final result = await openDialog<bool>(
+          tester,
+          (context) => chooseSpriteSheetImport(context, 'walk.png'),
+        );
+        expect(find.text('walk.png'), findsOneWidget);
+        await tester.tap(find.text(choice.key));
+        await tester.pumpAndSettle();
+        expect(await result.value, choice.value);
+      });
+    }
 
-      final saidNo = await _showFromButton<bool>(
+    testWidgets('dismissal never imports an image', (tester) async {
+      final result = await openDialog<bool>(
         tester,
-        (context) async => showSpriteSheetPrompt(context, 'walk.png'),
+        (context) => chooseSpriteSheetImport(context, 'walk.png'),
       );
-      await tester.tap(find.text('No, single sprite'));
+      await tester.tapAt(const Offset(1, 1));
       await tester.pumpAndSettle();
-      expect(saidNo(), isFalse);
+      expect(await result.value, isNull);
     });
   });
 }

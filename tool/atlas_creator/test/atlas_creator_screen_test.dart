@@ -47,8 +47,7 @@ void main() {
       expect(height, 800);
     });
 
-    test(
-        'falls back to minHeight without crashing when maxHeight is too '
+    test('falls back to minHeight without crashing when maxHeight is too '
         'small (e.g. a very short window)', () {
       final height = clampAnimationPanelHeight(
         current: 300,
