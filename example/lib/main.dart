@@ -6,6 +6,7 @@ import 'package:megasprite_example/pocket_rally.dart';
 import 'package:megasprite_example/quick_start.dart';
 import 'package:megasprite_example/ring_miner.dart';
 import 'package:megasprite_example/shadow_grid.dart';
+import 'package:megasprite_example/signal_isle.dart';
 import 'package:megasprite_example/stack_lab.dart';
 
 void main() => runApp(
@@ -71,6 +72,12 @@ class _Gallery extends StatelessWidget {
                   'assets/stacks.png',
                   semanticLabel:
                       'Stacked lighthouse, roadster and contour view',
+                ),
+                demo(
+                  Icons.cell_tower_rounded,
+                  'Signal Isle',
+                  'Lead four scouts through the palms and disable two relays.',
+                  const SignalIsle(),
                 ),
                 demo(
                   Icons.sports_motorsports_rounded,

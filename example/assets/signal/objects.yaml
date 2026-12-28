@@ -1,0 +1,81 @@
+# Watch posts in spawn order, then explosive barrels and first aid.
+patrols:
+  - [481, 380]
+  - [622, 325]
+  - [766, 264]
+  - [873, 400]
+  - [976, 595]
+  - [1137, 448]
+  - [1224, 571]
+  - [779, 620]
+
+barrels:
+  - [465, 441]
+  - [652, 246]
+  - [916, 471]
+  - [1130, 541]
+  - [1030, 630]
+
+medkits:
+  - [579, 482]
+  - [835, 280]
+  - [1020, 552]
+
+# Fixed scenery. Yaw is clockwise in radians, scale multiplies both the
+# visible stack and its collision radius. Omitted values default to 0 and 1.
+props:
+  # Beachhead
+  - {model: palm, at: [149, 542], yaw: 1.1, scale: 0.9}
+  - {model: palm, at: [192, 502], yaw: 0.1, scale: 1.2}
+  - {model: palm, at: [295, 482], yaw: 2.2}
+  - {model: rock, at: [280, 456], yaw: 0.4, scale: 0.7}
+  - {model: palm, at: [160, 662], yaw: 0.5}
+  - {model: rock, at: [255, 730], yaw: 1.4}
+  - {model: palm, at: [288, 732], yaw: 3.1, scale: 1.2}
+  - {model: palm, at: [316, 704], yaw: 1.8, scale: 0.84}
+  - {model: crates, at: [352, 625], yaw: -0.28}
+  - {model: rock, at: [406, 656], yaw: -0.3, scale: 0.62}
+  - {model: rock, at: [383, 442], yaw: 1.2}
+  - {model: sandbag, at: [430, 397], yaw: 0.6}
+
+  # Western compound
+  - {model: palm, at: [374, 337], yaw: 0.9, scale: 1.12}
+  - {model: palm, at: [393, 302], yaw: 2.2, scale: 0.85}
+  - {model: hut, at: [511, 262], yaw: -0.3}
+  - {model: crates, at: [579, 225], yaw: 0.1, scale: 0.9}
+  - {model: palm, at: [597, 170], yaw: -1}
+  - {model: sandbag, at: [592, 405], yaw: -0.25}
+  - {model: rock, at: [684, 400], yaw: 1.4, scale: 1.24}
+  - {model: rock, at: [716, 427], yaw: -0.1, scale: 0.72}
+  - {model: palm, at: [725, 391], yaw: 0.7}
+  - {model: palm, at: [754, 432], yaw: 0.3, scale: 0.89}
+
+  # Northern ridge
+  - {model: crates, at: [801, 205], yaw: -0.43}
+  - {model: palm, at: [858, 178], yaw: 2.4, scale: 1.18}
+  - {model: palm, at: [901, 211], yaw: 0.8, scale: 0.83}
+  - {model: rock, at: [954, 289], yaw: 0.2}
+  - {model: palm, at: [995, 343], yaw: 1.3, scale: 1.25}
+  - {model: palm, at: [1034, 353], yaw: -0.6}
+  - {model: hut, at: [1169, 384], yaw: 0.26, scale: 0.9}
+
+  # Eastern compound
+  - {model: crates, at: [1245, 440], yaw: -0.12}
+  - {model: palm, at: [1280, 469], yaw: 0.3, scale: 1.1}
+  - {model: palm, at: [1310, 571], yaw: 1.1, scale: 0.9}
+  - {model: rock, at: [1265, 639], yaw: 0.4, scale: 0.87}
+  - {model: palm, at: [1233, 668], yaw: 1.9}
+  - {model: palm, at: [1157, 669], yaw: 0.7}
+  - {model: crates, at: [1102, 641], yaw: 0.3}
+  - {model: sandbag, at: [1069, 535], yaw: 1.12}
+
+  # Southern trail
+  - {model: sandbag, at: [940, 509], yaw: -0.32}
+  - {model: rock, at: [886, 661], yaw: 0.9, scale: 0.84}
+  - {model: palm, at: [839, 680], yaw: 2}
+  - {model: hut, at: [694, 626], yaw: -0.4, scale: 0.88}
+  - {model: crates, at: [614, 585], yaw: 0.15}
+  - {model: palm, at: [523, 608], yaw: 2.2, scale: 1.2}
+  - {model: palm, at: [488, 589], yaw: 0.4, scale: 0.9}
+  - {model: rock, at: [478, 615], yaw: 0.7, scale: 0.72}
+  - {model: palm, at: [1014, 728], yaw: 1.2}

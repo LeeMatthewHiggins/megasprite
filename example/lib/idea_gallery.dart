@@ -16,6 +16,7 @@ import 'package:megasprite_example/ideas/stage.dart';
 import 'package:megasprite_example/ideas/stats.dart';
 import 'package:megasprite_example/ideas/textures.dart';
 import 'package:megasprite_example/shadow_grid.dart';
+import 'package:megasprite_example/signal_isle.dart';
 
 void main() => runApp(
       MaterialApp(
@@ -30,6 +31,8 @@ Widget? ideaPage(String? name) {
   switch (name) {
     case null:
       return null;
+    case 'signal':
+      return const SignalIsle();
     case 'grid':
       return const ShadowGridPage();
     case 'pan':

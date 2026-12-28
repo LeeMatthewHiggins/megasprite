@@ -4,12 +4,14 @@ import 'package:megasprite_example/idea_gallery.dart';
 import 'package:megasprite_example/ideas/scene.dart';
 import 'package:megasprite_example/main.dart';
 import 'package:megasprite_example/shadow_grid.dart';
+import 'package:megasprite_example/signal_isle.dart';
 
 void main() {
   test('web experiment links select the documented presets', () {
     IdeaGallery gallery(String name) => ideaPage(name)! as IdeaGallery;
     expect(ideaPage(null), isNull);
     expect(ideaPage('unknown'), isNull);
+    expect(ideaPage('signal'), isA<SignalIsle>());
     expect(gallery('jelly').initialIdea, Idea.jelly);
     expect(gallery('lights').showAllLights, isTrue);
     expect(gallery('tiled').showTiledLights, isTrue);
@@ -20,10 +22,11 @@ void main() {
     expect((ideaPage('grid')! as ShadowGridPage).autoPan, isFalse);
   });
 
-  testWidgets('Gallery links to all eight demos', (tester) async {
+  testWidgets('Gallery links to all nine demos', (tester) async {
     await tester.pumpWidget(const MegaSpriteExampleApp());
     for (final name in [
       'MegaSprite',
+      'Signal Isle',
       'Pocket Rally',
       'Ring Miner',
       'Idea gallery',

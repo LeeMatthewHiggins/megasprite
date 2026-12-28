@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#0B1220",
     "theme_color": "#0B1220",
-    "description": "Play Pocket Rally and Ring Miner, or explore sprite stacks, lighting and shaders in Flutter.",
+    "description": "Play Signal Isle, Pocket Rally and Ring Miner, or explore sprite stacks, lighting and shaders in Flutter.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
