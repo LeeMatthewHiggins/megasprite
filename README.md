@@ -11,15 +11,20 @@ Pack images into texture atlases, animate sprites and build 3D scenes from stack
 
 ## Install
 
-Use Flutter 3.24 or newer with Dart 3.5 or newer. The gallery needs Flutter 3.27 or newer. Atlas Creator needs Flutter 3.35 or newer. To try the latest stack, animation and atlas APIs, clone this repository next to your app and add a local dependency in your app's `pubspec.yaml`.
+Run this in a Flutter project using Flutter 3.24 or newer and Dart 3.5 or newer.
+
+```sh
+flutter pub add megasprite
+```
+
+To set the version in `pubspec.yaml` yourself, add the following dependency and run `flutter pub get`.
 
 ```yaml
 dependencies:
-  megasprite:
-    path: ../megasprite
+  megasprite: ^0.3.0
 ```
 
-Run `flutter pub get`. For a hosted dependency, [check the available releases](https://pub.dev/packages/megasprite/versions) before choosing a version.
+Upgrading from 0.1.0? Read the [migration notes](https://github.com/LeeMatthewHiggins/megasprite/blob/main/CHANGELOG.md#migrating-from-010) before rebuilding. To run the tools from source, the gallery needs Flutter 3.27 or newer and Atlas Creator needs Flutter 3.35 or newer.
 
 ## Draw two sprites
 
@@ -60,7 +65,7 @@ Widget tiles(SpriteAtlas atlas) => MegaSpriteLayer(
 
 ## Pack an atlas and generate Dart IDs
 
-From this checkout, use the included example images to try the [Dart CLI](https://github.com/LeeMatthewHiggins/megasprite/blob/main/tool/megasprite_cli/README.md). It shares its packing pipeline with [Atlas Creator](https://github.com/LeeMatthewHiggins/megasprite/blob/main/tool/atlas_creator/README.md).
+Clone the [MegaSprite repository](https://github.com/LeeMatthewHiggins/megasprite) and run these commands from its root to try the [Dart CLI](https://github.com/LeeMatthewHiggins/megasprite/blob/main/tool/megasprite_cli/README.md) with the included images. The CLI shares its packing pipeline with [Atlas Creator](https://leematthewhiggins.github.io/megasprite/atlas-creator/).
 
 ```sh
 cd tool/megasprite_cli
