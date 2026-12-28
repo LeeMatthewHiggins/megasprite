@@ -1,8 +1,8 @@
 name: megasprite
-description: Build texture atlases and render Flutter sprites with drawRawAtlas or an experimental batched fragment shader.
-version: 0.2.0
+description: Pack texture atlases, animate sprites and draw sprite stacks in Flutter with drawRawAtlas or an experimental batched fragment shader.
+version: 0.3.0
+homepage: https://leematthewhiggins.github.io/megasprite/
 repository: https://github.com/LeeMatthewHiggins/megasprite
-
 issue_tracker: https://github.com/LeeMatthewHiggins/megasprite/issues
 topics:
   - sprites
