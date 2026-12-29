@@ -1,36 +1,59 @@
 # Sprite stacks and per-layer distance fields
 
-See the [idea gallery](idea-gallery.md) for twelve experiments, including six lighthouse materials and a destructible temple with live and baked lighting.
+A sprite stack is a set of horizontal slices drawn from the ground up. Rotate every slice by the same angle and lift each one above the last. You can draw the result with a single atlas painter.
 
-The [stack materials experiment](stack-materials.md) adds an independent material ID per voxel, live metallic-roughness shading and an optional layer override to the destructible temple.
+[Open Stack lab](https://leematthewhiggins.github.io/megasprite/examples/?demo=stack-lab) and rotate the 48-slice lighthouse or 32-slice rally car. Increase the spacing, then solo one slice. In **Field**, the warm side of the ivory boundary lies inside the shape. Switch to **Contour** and turn solo off to see the lower edges through the upper layers.
 
-[Stack lab](../example/lib/stack_lab.dart) draws a 48-slice lighthouse and a 32-slice rally car. Rotate the model, increase the spacing, then solo a slice. In **Field**, the warm side of the ivory boundary lies inside the shape. Switch to **Contour** and turn solo off to see the edges of the lower layers through the upper ones.
+| Goal | Start here |
+| --- | --- |
+| Draw a stack of square tiles | [Project a stack in Dart](#project-a-stack-in-dart) |
+| Generate slices, paint walls or attach equipment | [Surfaces and attachments](surfaces.md) |
+| Use distance fields to shade or cut slices | [Stack lab source](../example/lib/stack_lab.dart) and [twelve shader experiments](idea-gallery.md) |
+| Edit finishes and trace reflections | [Stack materials](stack-materials.md) |
 
 ## Project a stack in Dart
 
-The [public stack painter](../lib/src/sprite_stack_painter.dart) places square tiles from a row-major `SpriteAtlas` in one `MegaSpriteAtlasPainter` draw. The tile at index zero is the base. Cache the painter for as long as the model is in use.
+Pack square tiles left to right, then top to bottom. Start with the base at tile zero. For 96 × 96 tiles, create `SpriteStackPainter(atlas: atlas, tileSize: 96)` once and reuse it across frames. The following example draws 24 consecutive tiles.
 
 ```dart
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:megasprite/megasprite.dart';
 
-void drawModel(Canvas canvas, SpriteStackPainter stack, Offset centre,
-    double yaw, double pitch) {
+void drawModel(
+  Canvas canvas,
+  SpriteStackPainter stack,
+  Offset centre,
+  double yaw,
+  double pitch,
+) {
   canvas.save();
-  canvas.translate(centre.dx, centre.dy);
-  stack.paint(
-    canvas,
-    layers: 24,
-    yaw: yaw,
-    pitch: pitch,
-    lift: math.sqrt(1 - pitch * pitch),
-  );
-  canvas.restore();
+  try {
+    canvas.translate(centre.dx, centre.dy);
+    stack.paint(
+      canvas,
+      layers: 24,
+      yaw: yaw,
+      pitch: pitch,
+      lift: math.sqrt(1 - pitch * pitch),
+    );
+  } finally {
+    canvas.restore();
+  }
 }
 ```
 
-For 24 tightly packed 96 × 96 tiles, use `SpriteStackPainter(atlas: atlas, tileSize: 96)`. The example uses one source pixel of physical height per slice. Multiply `lift` by the desired height for thicker layers. A pitch of 1 is a top view. Smaller positive values reveal the sides. To inspect one tile, pass its zero-based index as `firstLayer` and set `layers` to 1.
+| Argument | Meaning |
+| --- | --- |
+| `centre` | Position of the lowest selected tile's centre in canvas coordinates |
+| `yaw` | Clockwise rotation in radians |
+| `pitch` | Vertical scale of the ground, greater than 0 and at most 1. A value of 1 looks straight down. |
+| `lift` | Upward separation of adjacent slices. The formula above assumes one unit of height per slice. Multiply by the slice thickness for thicker layers. |
+| `firstLayer` | Zero-based starting tile. Set `layers: 1` to inspect just that tile. |
+
+The [stack painter](../lib/src/sprite_stack_painter.dart) borrows its atlas. Dispose each painter before releasing the shared atlas. Leave transparent margins around tile artwork when enabling filtering.
+
+## Stacks in the games
 
 [Signal Isle](../example/lib/signal/models.dart) packs the props and walking poses in a shared sheet. Each pose starts at a different `firstLayer`. A separate [16-layer stack](../example/lib/signal/relief_slices.dart) covers the coast, beach, cliffs and plateau.
 
@@ -44,9 +67,11 @@ For local lights, press **L** during a firefight. [CombatLighting](../example/li
 
 Both passes trace towards the light in world coordinates through a shared [720 × 450 field](../example/lib/signal/light_field.dart). Each texel covers two world units per side. Red stores ground elevation, green the lowest occupied height and blue the exclusive top. This single interval can close gaps between overlapping casters. Static columns are cached. Only frames with visible shadow-casting lights need to add current poses and replace destroyed structures with debris. A ray takes three world units per step on its longest axis, covering the maximum 280-unit reach within 96 steps.
 
-[Pocket Rally](../example/lib/pocket_rally/prop_stacks.dart) uses this painter for scenery and projects the same slices along the sun to cache ground shadows. It shares one sheet per kind of prop and caches a projection for each placement. A transparent margin permits smooth sampling with `filterQuality: FilterQuality.low`. Dispose every painter before disposing its shared atlas.
+[Pocket Rally](../example/lib/pocket_rally/prop_stacks.dart) uses the stack painter for scenery and projects the same slices along the sun to cache ground shadows. It shares one sheet per kind of prop and caches a projection for each placement. Transparent margins allow smooth sampling with `filterQuality: FilterQuality.low`.
 
 ## Data and cost
+
+The plain atlas painter needs only the colour tiles. The [Stack lab renderer](../example/lib/stacks/renderer.dart) adds a second sheet for per-slice effects.
 
 1. [Beacon](../example/lib/stacks/beacon.dart) and [Roadster](../example/lib/stacks/roadster.dart) draw original, opaque cross sections into 96 × 96 tiles. Layer zero touches the ground. [StackSheets](../example/lib/stacks/sheets.dart) packs the tiles in rows of eight.
 2. [signedDistanceField](../example/lib/stacks/distance_field.dart) works on one binary alpha mask at a time, with a transparent border. Two linear-time Euclidean transforms find the nearest inside and outside pixel centres. Subtracting half a pixel approximates the boundary between centres. This is a 2D field per slice. It cannot measure the distance to a surface on another layer.
@@ -63,10 +88,10 @@ The [experimental stack shader](../example/shaders/stack.frag) projects each fra
 - Edit `finishStack` to change the combined colour at one fragment. Its optional scanlines preserve alpha.
 - Turn on **CRT after composition** to apply the [DartDoom display pass](idea-gallery.md#crt-display) to the entire scene, including the background. It can sample neighbouring pixels and works with both Atlas and shader rendering.
 
-This shader is an example, with its own fixed loop bound and projection. It does not change the package shader's 255 references per cell. A missing opaque layer can be invisible in the final image. The [engine tests](https://github.com/LeeMatthewHiggins/megasprite/blob/main/test/rendering/stack_blending_test.dart) check order, partial alpha and the first and last retained entries at capacity. The example separately checks aligned view pixels, gradient shading, sign and composition alpha.
+The example shader supports up to 48 slices per model. The package's experimental grid shader has a separate limit of 255 references per cell. The [grid tests](https://github.com/LeeMatthewHiggins/megasprite/blob/main/test/rendering/stack_blending_test.dart) check order, partial alpha and the first and last retained entries at capacity. The [Stack lab tests](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/test/stack_render_test.dart) compare aligned views, gradient shading, distance sign and composition alpha.
 
 ## First depth experiment
 
 On an M3 Pro with Flutter 3.44.4, median time for one 48-layer Beacon including 320 × 320 offscreen readback was 495–522 µs for Atlas, 569–587 µs for RGBA, 565–594 µs for Bevel and 616–632 µs for Contour. From 8 to 48 layers, Contour's median rose 23–25%. The ordering between RGBA and Bevel varied between passes. Depth also changes projected area. This test does not measure presentation, maximum stack count or isolated GPU time.
 
-See the [probe, raw timing summary and reproduction commands](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/tool/STACK_PROFILE.md). A useful next comparison would hold the projected footprint constant while varying overlap and the proportion of opaque samples.
+See the [probe, timing tables and reproduction commands](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/tool/STACK_PROFILE.md).

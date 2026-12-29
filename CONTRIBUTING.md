@@ -1,6 +1,6 @@
 # Contributing to MegaSprite
 
-Use the Flutter SDK. Run the following commands from a fresh checkout. The gallery and editor depend on the local package. Tests use generated images.
+Use Flutter 3.35 or newer for the full workspace. CI runs Flutter 3.44.4. The gallery and editor use the local package. Start from the repository root.
 
 ```sh
 flutter pub get
@@ -33,7 +33,7 @@ The [Pages workflow](.github/workflows/pages.yml) saves a `megasprite-wasm` buil
 
 ## Prepare a release
 
-Verify that the version and changelog agree. Check the archived files in a clean checkout. Inspect the example source, screenshot, package shader and license. The editor, development tools and generated platform projects are repository-only.
+Check the version in the pubspec, README and changelog. Refresh the gallery and editor lockfiles. Inspect the archive for the example source, both screenshots, package shader and license. Keep development tools, private projects and generated platform files out of the archive.
 
 ```sh
 dart doc --validate-links

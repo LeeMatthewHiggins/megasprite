@@ -11,6 +11,7 @@ import 'package:megasprite_example/ring_miner.dart';
 import 'package:megasprite_example/shadow_grid.dart';
 import 'package:megasprite_example/signal_isle.dart';
 import 'package:megasprite_example/stack_lab.dart';
+import 'package:megasprite_example/surface_lab.dart';
 
 import '../../tool/pages/gallery.dart';
 
@@ -33,6 +34,7 @@ void main() {
       'shadow-grid': ShadowGridPage,
       'orbit': QuickStartPage,
       'stack-lab': StackLabPage,
+      'surface-lab': SurfaceLabPage,
       'pack-and-reload': AtlasRoundTripPage,
       'drop-a-file': DropDemo,
     });

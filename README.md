@@ -1,6 +1,6 @@
 # MegaSprite
 
-Pack images into texture atlases, animate sprites and build 3D scenes from stacked 2D slices in Flutter.
+Pack images into texture atlases, animate 2D characters and build depth from stacked sprites in Flutter.
 
 **[Open the WebAssembly gallery](https://leematthewhiggins.github.io/megasprite/)** · [Atlas Creator](https://leematthewhiggins.github.io/megasprite/atlas-creator/) · [Dart CLI](https://github.com/LeeMatthewHiggins/megasprite/blob/main/tool/megasprite_cli/README.md) · [Agent skill](https://github.com/LeeMatthewHiggins/megasprite/blob/main/skills/megasprite/SKILL.md) · [pub.dev](https://pub.dev/packages/megasprite)
 
@@ -11,20 +11,20 @@ Pack images into texture atlases, animate sprites and build 3D scenes from stack
 
 ## Install
 
-Run this in a Flutter project using Flutter 3.24 or newer and Dart 3.5 or newer.
+Use Flutter 3.24 or newer with Dart 3.5 or newer.
 
 ```sh
 flutter pub add megasprite
 ```
 
-To set the version in `pubspec.yaml` yourself, add the following dependency and run `flutter pub get`.
+If you already use MegaSprite 0.3.0, update the constraint in `pubspec.yaml` and run `flutter pub get`. Your existing drawing code can stay as it is.
 
 ```yaml
 dependencies:
-  megasprite: ^0.3.0
+  megasprite: ^0.4.0
 ```
 
-Upgrading from 0.1.0? Read the [migration notes](https://github.com/LeeMatthewHiggins/megasprite/blob/main/CHANGELOG.md#migrating-from-010) before rebuilding. To run the tools from source, the gallery needs Flutter 3.27 or newer and Atlas Creator needs Flutter 3.35 or newer.
+Upgrading from 0.1.0? Read the [migration notes](https://github.com/LeeMatthewHiggins/megasprite/blob/main/CHANGELOG.md#migrating-from-010) before rebuilding.
 
 ## Draw two sprites
 
@@ -60,8 +60,17 @@ Widget tiles(SpriteAtlas atlas) => MegaSpriteLayer(
 | Animate without rebuilding widgets | [MegaSpriteAtlasPainter](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/recipes.md#animate-without-rebuilding) | [Drop a file](https://leematthewhiggins.github.io/megasprite/examples/?demo=drop-a-file) |
 | Compare atlas draws with an experimental GPU batch | [MegaSpriteShaderPainter](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/recipes.md#reuse-shader-input) | [Orbit](https://leematthewhiggins.github.io/megasprite/examples/?demo=orbit) |
 | Rotate a model made of slices | [SpriteStackPainter](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/stacking.md#project-a-stack-in-dart) | [Stack lab](https://leematthewhiggins.github.io/megasprite/examples/?demo=stack-lab) |
+| Draw a sign, light a wall or attach an effect | [Surfaces and attachments](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/surfaces.md) | [Surface lab](https://leematthewhiggins.github.io/megasprite/examples/?demo=surface-lab) |
 | Cut into surfaces and light the exposed layers | [Materials and reflections](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/stack-materials.md) | [Idea gallery](https://leematthewhiggins.github.io/megasprite/examples/?demo=idea-gallery) |
 | Load nearby cells as the camera moves | [Grid streaming](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/recipes.md#stream-a-world-as-the-camera-moves) | [Shadow grid](https://leematthewhiggins.github.io/megasprite/examples/?demo=shadow-grid) |
+
+## Add detail to a sprite or stack
+
+[![A plain sprite stack, the same kiosk with painted panels, and the finished kiosk with lighting and a sign](https://raw.githubusercontent.com/LeeMatthewHiggins/megasprite/main/doc/surface-lab.png)](https://leematthewhiggins.github.io/megasprite/examples/?demo=surface-lab)
+
+The [kiosk example](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/lib/surfaces/kiosk.dart) starts with 17 slices. One `SpriteProjection` positions the walls, roof and sign. Each wall has a `SpriteSurfaceCache` so the light can move without recording the artwork again.
+
+For a flat character, use `SpriteDirections` to turn mid-stride and `SpriteAnchors` to keep a prop in the character’s hand. Both work with your existing painter. See the [2D character examples](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/surfaces.md#turn-a-2d-character).
 
 ## Pack an atlas and generate Dart IDs
 
@@ -79,6 +88,6 @@ Use `GameAtlasSprites.stacks` to [look up a frame and draw its page](https://git
 
 ## Explore the examples
 
-Run `flutter pub get` and `flutter run` in [example/](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/README.md) for the full gallery. For the browser builds, use `dart tool/build_pages.dart` at the repository root. Flutter builds WebAssembly with a JavaScript fallback for older browsers.
+Run `flutter pub get` and `flutter run` in [example/](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/README.md) with Flutter 3.27 or newer. To build both the gallery and Atlas Creator for the web, run `dart tool/build_pages.dart` from the repository root with Flutter 3.35 or newer.
 
 [Rendering recipes](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/recipes.md) · [Lighting experiments](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/idea-gallery.md) · [Contributing](https://github.com/LeeMatthewHiggins/megasprite/blob/main/CONTRIBUTING.md) · [Changelog](https://github.com/LeeMatthewHiggins/megasprite/blob/main/CHANGELOG.md) · [MIT license](https://github.com/LeeMatthewHiggins/megasprite/blob/main/LICENSE)

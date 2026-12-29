@@ -2,47 +2,47 @@
 
 [Browse all demos](https://leematthewhiggins.github.io/megasprite/) · [Try the twelve shader effects](https://leematthewhiggins.github.io/megasprite/#ideas) · [Open Atlas Creator](https://leematthewhiggins.github.io/megasprite/atlas-creator/)
 
-Run the gallery from this directory with `flutter pub get` and `flutter run`. Signal Isle, Pocket Rally, Ring Miner, Idea gallery, Shadow grid, Orbit, Stack lab and Pack and reload generate their own artwork. The drop target needs a desktop that accepts file drops.
+From a repository checkout, run these commands in `example/` with Flutter 3.27 or newer. The app uses the MegaSprite source in the parent directory.
+
+```sh
+flutter pub get
+flutter run
+```
+
+To run one demo, pass its source file to Flutter, for example `flutter run -t lib/surface_lab.dart`. The demos generate their artwork locally. **Drop a file** needs a desktop that accepts file drops.
 
 ![The Beacon and Roadster stacks with shaded edges and a translucent contour view](assets/stacks.png)
 
-| Entry point | What to try |
-| --- | --- |
-| [Signal Isle](lib/signal_isle.dart) | [Command a four-person squad](#signal-isle) on a tropical island. Attack a radio tower, toss grenades over cover and return to the beach. |
-| [Pocket Rally](lib/pocket_rally.dart) | [Race miniature cars](#pocket-rally) across a breakfast table or an art desk. Switch on night mode to see the headlights and shadows. |
-| [Ring Miner](lib/ring_miner.dart) | [Fly through a planetary ring](#ring-miner) and cut spinning asteroids to collect ice, gold and amethyst. [Measure the cost of lighting and shadows](tool/RING.md) during flight. |
-| [Idea gallery](lib/idea_gallery.dart) | [Explore twelve effects](../doc/idea-gallery.md) including a springy lighthouse and a destructible arch. [Compare moving and baked lights](tool/LIGHT_PROFILE.md) on the same scene. |
-| [Stack materials](../doc/stack-materials.md) | Open `?idea=pbr` or choose **Shadow play → Material**. Tap a surface to edit its finish, compare shading and apply a material across selected layers. |
-| [Traced reflections](tool/REFLECTIONS.md) | Open `?idea=reflections`, pause and toggle **Trace reflections**. Use **Lit → Metallic** to inspect the gold pixels. Choose **Cut → Try a cut** to open a reflected pillar. |
-| [Shadow grid](lib/shadow_grid.dart) | Pan and zoom over 16 destructible islands. Open `?idea=grid` on the web or [compare streaming and full residency](tool/GRID.md) on macOS. |
-| [Fast pan](lib/pan_benchmark.dart) | In the web gallery open `?idea=pan` and toggle **Predict**. Run `bash tool/run_pan_benchmark.sh` on macOS for the [120 Hz comparison](tool/PAN.md). |
-| [Light benchmark](lib/light_benchmark.dart) | [Measure fresh frames at 120 Hz](tool/TILED_LIGHTS.md) using the same shadowed paths with full, incremental and cached updates. In the web gallery open `?idea=tiled` to try the controls. |
-| [Spatial cuts](tool/SPATIAL_CUTS.md) | Try `?idea=cuts` in the web gallery or run `bash tool/run_light_benchmarks.sh edits` on macOS to compare cuts under 6,144 moving lights. |
-| [Orbit](lib/quick_start.dart) | Switch between Atlas and Shader while 2,048 stars follow the same motion. Look for painter reuse, atlas ownership and direct writes to `SpriteBatch`. |
-| [Stack lab](lib/stack_lab.dart) | Drag to orbit and tilt. Pause, change the slice count or spacing, and compare the two models. Solo one slice to inspect its distance field. |
-| [Pack and reload](lib/atlas_round_trip.dart) | Turn generated PNGs into an atlas, serialize it as a ZIP, release the build result, then draw the reloaded sprites. |
-| [Drop a file](lib/drop_demo.dart) | Drag in a trusted local image or single-page atlas ZIP. Images are drawn with their upright aspect ratio. |
+| Open in browser | What to try | Dart source |
+| --- | --- | --- |
+| [Pack and reload](https://leematthewhiggins.github.io/megasprite/examples/?demo=pack-and-reload) | Pack generated PNGs, save a ZIP and draw the reloaded sprites. | [atlas_round_trip.dart](lib/atlas_round_trip.dart) |
+| [Drop a file](https://leematthewhiggins.github.io/megasprite/examples/?demo=drop-a-file) | Drag in a trusted local image or single-page atlas ZIP. | [drop_demo.dart](lib/drop_demo.dart) |
+| [Orbit](https://leematthewhiggins.github.io/megasprite/examples/?demo=orbit) | Switch between Atlas and Shader while 2,048 stars follow the same paths. | [quick_start.dart](lib/quick_start.dart) |
+| [Stack lab](https://leematthewhiggins.github.io/megasprite/examples/?demo=stack-lab) | Change the spacing or [inspect the distance field](#stack-lab) of one slice. | [stack_lab.dart](lib/stack_lab.dart) |
+| [Surface lab](https://leematthewhiggins.github.io/megasprite/examples/?demo=surface-lab) | [Rotate a juice kiosk](#surface-lab) and toggle its painted faces, roof sign and light. | [surface_lab.dart](lib/surface_lab.dart) |
+| [Idea gallery](https://leematthewhiggins.github.io/megasprite/examples/?demo=idea-gallery) | [Try twelve effects](../doc/idea-gallery.md), from a springy lighthouse to a destructible arch. | [idea_gallery.dart](lib/idea_gallery.dart) |
+| [Shadow grid](https://leematthewhiggins.github.io/megasprite/examples/?demo=shadow-grid) | Pan across [16 editable islands](../doc/idea-gallery.md#shadow-grid) and watch them load. | [shadow_grid.dart](lib/shadow_grid.dart) |
+| [Signal Isle](https://leematthewhiggins.github.io/megasprite/examples/?demo=signal-isle) | [Lead four scouts](#signal-isle) behind cover, destroy two relays and return to the beach. | [signal_isle.dart](lib/signal_isle.dart) |
+| [Pocket Rally](https://leematthewhiggins.github.io/megasprite/examples/?demo=pocket-rally) | [Race miniature cars](#pocket-rally) across a breakfast table or an art desk. | [pocket_rally.dart](lib/pocket_rally.dart) |
+| [Ring Miner](https://leematthewhiggins.github.io/megasprite/examples/?demo=ring-miner) | [Cut spinning asteroids](#ring-miner) and collect ice, gold and amethyst. | [ring_miner.dart](lib/ring_miner.dart) |
 
-Launch any example directly.
+### Lighting and streaming
 
-```sh
-flutter run -t lib/signal_isle.dart
-flutter run -t lib/pocket_rally.dart
-flutter run -t lib/ring_miner.dart
-flutter run -t lib/idea_gallery.dart
-flutter run -t lib/shadow_grid.dart
-flutter run -t lib/quick_start.dart
-flutter run -t lib/stack_lab.dart
-flutter run -t lib/atlas_round_trip.dart
-flutter run -t lib/drop_demo.dart
-```
+| Open a preset | Compare | Measurements |
+| --- | --- | --- |
+| [Materials](https://leematthewhiggins.github.io/megasprite/examples/?idea=pbr) | Tap a surface to edit its finish across the model or apply a finish to selected layers. | [Classic and PBR](../doc/stack-materials.md) |
+| [Reflections](https://leematthewhiggins.github.io/megasprite/examples/?idea=reflections) | Pause, toggle **Trace reflections** and open a pillar with **Cut → Try a cut**. | [Reflected pixels and cuts](tool/REFLECTIONS.md) |
+| [Moving lights](https://leematthewhiggins.github.io/megasprite/examples/?idea=lights) | Compare four moving lamps with 1,024 stationary lamps. | [Draw and bake costs](tool/LIGHT_PROFILE.md) |
+| [Tiled lights](https://leematthewhiggins.github.io/megasprite/examples/?idea=tiled) | Switch between **Full**, **Trace** and **Cached** on the same paths. | [Moving light benchmark](tool/TILED_LIGHTS.md) |
+| [Spatial cuts](https://leematthewhiggins.github.io/megasprite/examples/?idea=cuts) | Cut and repair pillars under 6,144 moving lights. | [Shadow cache updates](tool/SPATIAL_CUTS.md) |
+| [Fast pan](https://leematthewhiggins.github.io/megasprite/examples/?idea=pan) | Toggle **Predict** while the camera crosses island boundaries. | [Streaming](tool/GRID.md) and [prefetch](tool/PAN.md) |
+
+The browser demos let you explore the controls. For repeatable timings, use the native runners linked in the measurements column.
 
 ## Signal Isle
 
 ![Four blue scouts at the beach with two red radio towers inland](../doc/signal-isle.png)
 
-Choose **Signal Isle**, open `?idea=signal` on the web, or run
-`flutter run -t lib/signal_isle.dart` from the `example` directory.
 Destroy both radio relays and bring **every survivor** back to the dashed
 landing circle on the western beach. The simulation waits for your first
 order. Try the fuel drum near the western sandbags, then approach relay A.
@@ -129,7 +129,7 @@ turns and [lighting pixels](test/signal_lighting_test.dart).
 
 ![Four miniature cars on the starting grid between pancakes, eggs and coffee](../doc/pocket-rally.png)
 
-Run `flutter run -d macos -t lib/pocket_rally.dart` or select **Pocket Rally** in the gallery. Drag the starting grid to orbit and tilt the camera. Pick a car, choose **Breakfast Bend** or **Studio Sprint** and race three rivals over three laps.
+Drag the starting grid to orbit and tilt the camera. Pick a car, choose **Breakfast Bend** or **Studio Sprint** and race three rivals over three laps.
 
 Try the red Comet. Turn early and keep the power on. The nose points into the bend while the back slides out. Straighten the wheel or tap the opposite direction to catch the slide. Compare the Dart's high speed on clean tarmac with the Summit's traction off the road. Use the handbrake to push the Dune into a tighter slide. Tyre marks last 25 seconds so you can compare your line on the next lap.
 
@@ -168,32 +168,11 @@ flutter test --dart-define=RALLY_PREVIEW=../doc/pocket-rally.png test/pocket_ral
 flutter test --dart-define=PROP_PREVIEW=../doc/pocket-props.png test/pocket_prop_stacks_test.dart
 ```
 
-## Dentity in the three games
-
-The example app uses [Dentity 2.0](https://pub.dev/packages/dentity). The MegaSprite library has no ECS dependency. Run the game suites from the `example` directory.
-
-```sh
-flutter pub get
-flutter test test/signal*_test.dart
-flutter test test/pocket*_test.dart
-flutter test test/ring*_test.dart
-```
-
-To test local changes to Dentity, create an ignored `example/pubspec_overrides.yaml` with a path relative to this directory and rerun `flutter pub get`.
-
-```yaml
-dependency_overrides:
-  dentity:
-    path: ../../../dentity
-```
-
-Adjust the path for your checkout. Removing the override and running `flutter pub get` restores the published dependency.
-
 ## Ring Miner
 
 ![The mining tug firing its laser into an ice-veined asteroid in the rings of the Glass Giant](../doc/ring-miner.png)
 
-Choose **Ring Miner** in the gallery or run `flutter run -d macos -t lib/ring_miner.dart` from this directory. For your first cut, aim at the turquoise vein just above and to the right of the ship. Hold the beam steady until the rock splits. Each piece can be mined again. The hold counts the mineral voxels removed by the beam.
+For your first cut, aim at the turquoise vein just above and to the right of the ship. Hold the beam steady until the rock splits. Mine each fragment again. The cargo counter tracks the mineral voxels removed by the beam.
 
 | Action | Control |
 | --- | --- |
@@ -236,6 +215,30 @@ flutter test --dart-define=RING_PREVIEW=../doc/ring-miner.png test/ring_miner_te
 flutter test --dart-define=RING_LIGHT_PREVIEW=../doc/ring-lighting.png test/ring_lighting_test.dart
 ```
 
+## Dentity in the three games
+
+The games use [Dentity 2.0](https://pub.dev/packages/dentity) to simulate entities. The MegaSprite package has no ECS dependency. Run all three game suites from `example/` with `flutter test test/signal*_test.dart test/pocket*_test.dart test/ring*_test.dart`.
+
+To try a local Dentity checkout, create an ignored `example/pubspec_overrides.yaml`. Set the path relative to `example/`, then run `flutter pub get`.
+
+```yaml
+dependency_overrides:
+  dentity:
+    path: ../../../dentity
+```
+
+Remove the override and run `flutter pub get` to restore the published dependency.
+
+## Surface lab
+
+![A 17-slice stack, a kiosk with painted panels and a lit kiosk with a rooftop sign](../doc/surface-lab.png)
+
+Drag to pause the turn and set the camera angle. Turn off **Faces**, **Sign** and **Light** to see the bare stack. Zoom in and add the faces to see the bottles and roof vent. Turn on the sign and light, then press **Play** to watch the sign spin and the shading change. **Reset view** restores the starting settings.
+
+The [kiosk](lib/surfaces/kiosk.dart) builds a 17-slice atlas in Dart. Each face has its own cached [drawing](lib/surfaces/panels.dart). The sign follows a point above the roof. Lighting changes without rebuilding the cached artwork. See [surfaces and attachments](../doc/surfaces.md) to reuse individual steps in a 2D game.
+
+Run `flutter test test/surface_lab_test.dart` for the rendering and controls tests. Add `--dart-define=SURFACE_PREVIEW=../doc/surface-lab.png` to regenerate the comparison.
+
 ## Stack lab
 
 **Atlas** uses the package painter. **RGBA** draws the same layers with the example's stack shader. **Bevel** uses the distance gradient as an edge normal. **Contour** leaves the interior transparent so lower layers show through. **Field** shows negative distances in coral and positive distances in blue.
@@ -244,7 +247,7 @@ Turn on **CRT after composition** to apply [DartDoom's CRT shader](../doc/idea-g
 
 The [stack shader](shaders/stack.frag) uses a separate data layout from the engine's spatial grid. Each stack has a single shared camera and at most 48 horizontal slices. See the [experiment notes](../doc/stacking.md) for data encoding, limitations and measurements.
 
-To test from a repository checkout, run `flutter test` in this directory. To regenerate the screenshot using Flutter's renderer, run the following command from the same directory.
+Run `flutter test` in this directory for all examples. To regenerate the Stack lab screenshot, run the following command.
 
 ```sh
 flutter test --dart-define=STACK_PREVIEW=assets/stacks.png test/stack_render_test.dart

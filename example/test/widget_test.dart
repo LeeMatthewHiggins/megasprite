@@ -5,6 +5,7 @@ import 'package:megasprite_example/ideas/scene.dart';
 import 'package:megasprite_example/main.dart';
 import 'package:megasprite_example/shadow_grid.dart';
 import 'package:megasprite_example/signal_isle.dart';
+import 'package:megasprite_example/surface_lab.dart';
 
 void main() {
   test('web experiment links select the documented presets', () {
@@ -12,6 +13,7 @@ void main() {
     expect(ideaPage(null), isNull);
     expect(ideaPage('unknown'), isNull);
     expect(ideaPage('signal'), isA<SignalIsle>());
+    expect(demoPage('surface-lab'), isA<SurfaceLabPage>());
     expect(gallery('jelly').initialIdea, Idea.jelly);
     expect(gallery('lights').showAllLights, isTrue);
     expect(gallery('tiled').showTiledLights, isTrue);
@@ -22,7 +24,7 @@ void main() {
     expect((ideaPage('grid')! as ShadowGridPage).autoPan, isFalse);
   });
 
-  testWidgets('Gallery links to all nine demos', (tester) async {
+  testWidgets('Gallery links to every demo', (tester) async {
     await tester.pumpWidget(const MegaSpriteExampleApp());
     for (final name in [
       'MegaSprite',
@@ -33,6 +35,7 @@ void main() {
       'Shadow grid',
       'Orbit',
       'Stack lab',
+      'Surface lab',
       'Pack and reload',
       'Drop a file',
     ]) {

@@ -1,6 +1,6 @@
 name: megasprite
-description: Pack texture atlases, animate sprites and draw sprite stacks in Flutter with drawRawAtlas or an experimental batched fragment shader.
-version: 0.3.0
+description: Pack texture atlases, animate 2D characters and draw sprite stacks with projected surfaces, attachments and coloured lighting in Flutter.
+version: 0.4.0
 homepage: https://leematthewhiggins.github.io/megasprite/
 repository: https://github.com/LeeMatthewHiggins/megasprite
 issue_tracker: https://github.com/LeeMatthewHiggins/megasprite/issues
@@ -11,6 +11,8 @@ topics:
   - rendering
   - shaders
 screenshots:
+  - description: A stack of 17 slices becomes a juice kiosk with painted walls, a rooftop sign and coloured light.
+    path: doc/surface-lab.png
   - description: Two sprite stacks with shaded edges and a translucent distance field view.
     path: example/assets/stacks.png
 
