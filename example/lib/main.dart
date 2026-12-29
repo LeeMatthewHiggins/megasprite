@@ -8,6 +8,7 @@ import 'package:megasprite_example/ring_miner.dart';
 import 'package:megasprite_example/shadow_grid.dart';
 import 'package:megasprite_example/signal_isle.dart';
 import 'package:megasprite_example/stack_lab.dart';
+import 'package:megasprite_example/surface_lab.dart';
 
 void main() {
   final query = Uri.base.queryParameters;
@@ -68,6 +69,13 @@ enum _Demo {
     'Stack lab',
     'Rotate two models and inspect per-slice distance fields.',
     StackLabPage(),
+  ),
+  surfaceLab(
+    'surface-lab',
+    Icons.storefront_outlined,
+    'Surface lab',
+    'Turn a kiosk and switch the panels, rooftop sign and light on and off.',
+    SurfaceLabPage(),
   ),
   packAndReload(
     'pack-and-reload',

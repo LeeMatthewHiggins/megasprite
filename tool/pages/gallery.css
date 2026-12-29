@@ -125,6 +125,18 @@ article p { margin: .6rem 0 .8rem; font-size: .97rem; flex-grow: 1; }
 article .links a { position: relative; }
 article:has(h3 a:hover) img, #atlas-creator a:hover img { outline: 2px solid var(--accent); }
 
+#surface-lab { grid-column: 1 / -1; }
+#surface-lab img { aspect-ratio: 1200 / 372; }
+@media (min-width: 48rem) {
+  #surface-lab {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    column-gap: 1.4rem;
+    align-content: center;
+  }
+  #surface-lab img { grid-row: 1 / 4; align-self: center; }
+}
+
 .ideas { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.5rem 1rem; }
 .ideas a { font-size: .98rem; font-weight: 650; }
 .ideas span {

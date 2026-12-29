@@ -1,35 +1,36 @@
 # MegaSprite idea gallery
 
-The [gallery](../example/lib/idea_gallery.dart) is a playground for layered lighting, material masks and editing. Its shaders live in the Flutter example so their data layouts can change independently of the package renderer. It generates the geometry locally. No 3D engine or external art is required.
+[Open the Idea gallery](https://leematthewhiggins.github.io/megasprite/examples/?demo=idea-gallery) to try twelve effects on a lighthouse, temple, turtle and car. The [Flutter example](../example/lib/idea_gallery.dart) generates the models locally. Its experimental shaders have their own data layouts. For the package APIs, see [sprite stacks](stacking.md) and [projected surfaces](surfaces.md).
 
 ![The temple, six lighthouse presets, three turtle views and two roadster effects](../example/assets/ideas.png)
 
-From the repository root, launch the full example app and choose **Idea gallery**, or run the standalone gallery directly.
+To run the standalone gallery in Chrome, start at the repository root. Omit `-d chrome --wasm` to choose another device.
 
 ```sh
 cd example
 flutter pub get
-flutter run --release -t lib/idea_gallery.dart
-```
-
-For a local web preview, run these commands from the same example directory and open the printed localhost address.
-
-```sh
-flutter build web --release --no-web-resources-cdn -t lib/idea_gallery.dart --output build/ideas
-python3 -m http.server 8732 --bind 127.0.0.1 --directory build/ideas
+flutter run -d chrome --wasm --release -t lib/idea_gallery.dart
 ```
 
 ## Try the experiments
 
-Select a thumbnail or use the arrows. Each scene keeps its controls and edits while the gallery is open. The circle arrow restores the current scene. The information button explains the technique. In a short landscape window the arrows replace the thumbnail strip.
+Select a thumbnail or use the arrows. Each scene keeps its edits until you reset it with the circular arrow or leave the gallery. Select **How it works** for details.
 
-Open **Shadow play → Material** or use **`?idea=pbr`** for the [stack material inspector](stack-materials.md). Tap a surface to edit roughness, metallic and emission. Apply a finish to a range of layers, or inspect the individual maps.
+Under **Shadow play → Material**, tap a surface to edit its roughness, metallic value and emission. The [material guide](stack-materials.md) explains how to inspect a mask, coat selected layers or trace reflections through a freshly cut opening.
 
-Open **`?idea=reflections`** for [traced reflections on the compass](stack-materials.md#reflections-on-the-paving). Pause and toggle **Trace reflections** to compare the gold inlays. **Lit → Metallic** shows the per-pixel mask. Under **Cut**, use **Try a cut** to remove a gate post, then **Undo** to see its reflection return.
+For a specific scene, append `?idea=` and its [enum name](../example/lib/ideas/scene.dart) to the local web address, for example `?idea=jelly`. Both the standalone page and the full gallery also accept these presets.
 
-On the web, append `?idea=jelly` for the spring experiment, `?idea=lights` for four live lamps and 1,024 baked lights, `?idea=tiled` for 1,024 moving local lights or **`?idea=cuts`** to carve and repair the pillars under 6,144 moving lights. The lighting presets open the performance overlay. The standalone app also accepts the [scene enum names](../example/lib/ideas/scene.dart).
+| Open preset | Starting scene |
+| --- | --- |
+| [`?idea=pbr`](https://leematthewhiggins.github.io/megasprite/examples/?idea=pbr) | Material inspector under two orbiting lamps |
+| [`?idea=reflections`](https://leematthewhiggins.github.io/megasprite/examples/?idea=reflections) | [Traced reflections](stack-materials.md#reflections-on-the-paving) on the gold compass |
+| [`?idea=lights`](https://leematthewhiggins.github.io/megasprite/examples/?idea=lights) | Four live lamps and 1,024 baked lights |
+| [`?idea=tiled`](https://leematthewhiggins.github.io/megasprite/examples/?idea=tiled) | 1,024 moving local lights |
+| [`?idea=cuts`](https://leematthewhiggins.github.io/megasprite/examples/?idea=cuts) | Repeated cuts and repairs under 6,144 moving lights |
 
-The **speedometer** shows animation ticks per second, the average interval between them, the last batch of Flutter raster timings when available, and the active model's estimated RGBA8 texture size. The raster timing covers the whole Flutter frame. Isolating shader time or confirming how many frames reach the display requires separate device profiling. Memory excludes other cached models, temporary render targets, CPU data and driver overhead.
+The speedometer shows ticks per second, the average tick interval, Flutter raster timings when available and estimated RGBA8 texture size for the active model. Raster times cover the whole frame. Shader cost and physical presentation require separate device profiling. The memory estimate excludes other models, temporary targets, CPU data and driver overhead.
+
+### Effects by model
 
 | Experiment | Try this | What to watch |
 | --- | --- | --- |
@@ -48,11 +49,11 @@ The **speedometer** shows animation ticks per second, the average interval betwe
 
 ## Shadow grid
 
-Choose **Shadow grid** in the example launcher or append `?idea=grid` to the gallery URL. Drag to pan, pinch or scroll to zoom, and tap a square on the map to focus on one island. Tap stone to cut it. A gold dot marks an edited island, even after it leaves the screen. **Undo cut** restores the last cut anywhere in the world. **Reset camera** keeps the edits. Closing the demo ends the session.
+Open [Shadow grid](https://leematthewhiggins.github.io/megasprite/examples/?demo=shadow-grid). Drag to pan, pinch or scroll to zoom, and tap a square on the map to focus on one island. Tap stone to cut it. A gold dot marks an edited island, even after it leaves the screen. **Undo cut** restores the last cut anywhere in the world. **Reset camera** keeps the edits. Closing the demo ends the session.
 
 The 4 × 4 grid has 384 moving lights per island. At rest the starting view has four islands and 1,536 lights. Focusing a square loads just one island. Zoom all the way out to load all 6,144 lights. Each island includes its own blockers, including parts of the stack outside the camera. Light and shadows stay within the island. Use [the original cutting preset](#moving-lights-and-destructible-stone) for 6,144 lights on one model.
 
-Press **Fast pan** or open `?idea=pan` to sweep across the middle two rows. Each update moves the camera by a tenth of an island. With **Predict** enabled, the blue squares show loaded islands outside the visible area. Green squares are visible and grey squares are loading. Stop the sweep to release speculative loads. For a harsher test, cut A2, restart the sweep and toggle prediction. Light counts include only visible, ready islands.
+Press [Fast pan](https://leematthewhiggins.github.io/megasprite/examples/?idea=pan) to sweep across the middle two rows. Each update moves the camera by a tenth of an island. With **Predict** enabled, blue squares show loaded islands outside the visible area. Green squares are visible and grey squares are loading. Stop the sweep to release speculative loads. For a harder test, cut A2, restart the sweep and toggle prediction. Light counts include only visible, ready islands.
 
 Intact islands share a 48-tick loop of exact local lighting. A cut gives that island its own dynamic shadow cache, which can still reuse unaffected light contributions. Undoing the last cut lets it share all maps again. The [continuous pan benchmark](../example/tool/PAN.md) measures the optimizations separately.
 
@@ -142,11 +143,12 @@ The [Winter shader](../example/shaders/winter.frag) shares the lighthouse sheets
 
 In the release gallery, start at **0% Frost** to see the grass and red roofs. At the default **70%**, look for snow on the roofs, blue ice along the shore, warm windows and clear red and white stripes on the tower. At **100%**, more ice surrounds the rocks. Turn **Glints** down to zero to stop the sparkles. Try switching to Jelly and back to check that Winter keeps its colours.
 
-After building the web gallery as above, run the [pixel test](../example/test/beacon_effects_test.dart) in Chrome from `example/`. The Chrome runner serves files from `test/`, so this temporarily links the compiled web assets there. Also check the release gallery in the affected browser, since shader compilation varies between backends.
+To run the [pixel test](../example/test/beacon_effects_test.dart) in Chrome, use the commands below from `example/` on macOS or Linux. The browser test server resolves shader URLs relative to `test/`, so the script temporarily links the compiled assets there. Check the release gallery in the target browser too, since shader compilation varies between backends.
 
 ```sh
 (
   set -e
+  flutter build web --release --no-web-resources-cdn -t lib/idea_gallery.dart --output build/ideas
   test -f build/ideas/assets/shaders/winter.frag
   test ! -e test/assets
   ln -s ../build/ideas/assets test/assets

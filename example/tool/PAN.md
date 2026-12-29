@@ -1,6 +1,6 @@
 # Fast camera motion in Shadow grid
 
-Open `?idea=pan` in the web gallery or launch `flutter run --release -t lib/shadow_grid.dart` from `example/` and press **Fast pan**. Green cells are visible. Blue cells are loaded ahead of the camera or retained briefly behind it. Toggle **Predict** to compare these policies on the same path. Dragging or zooming ends the sweep. Try cutting island A2 before restarting.
+Open [Fast pan](https://leematthewhiggins.github.io/megasprite/examples/?idea=pan) or run `flutter run --release -t lib/shadow_grid.dart` from `example/` and press **Fast pan**. Green cells are visible. Blue cells are loaded ahead of the camera or retained briefly behind it. Toggle **Predict** to compare the same path with and without prefetch. Dragging or zooming ends the sweep. Try cutting island A2 before restarting.
 
 The [previous test](GRID.md) waited for each new viewport to become ready. The [continuous benchmark](../lib/pan_benchmark.dart) keeps moving through crossings, including when an island is missing or a lighting upload falls behind.
 
@@ -60,13 +60,13 @@ The [longer edited comparison](light_results/pan-crossings.jsonl) exposed the re
 
 ## Reproduce
 
-From `example/` on macOS with the benchmark window visible on a 120 Hz display, run the full suite or pass one trial name to the [runner](run_pan_benchmark.sh). JSON Lines go to `build/light-results/`. All time fields ending in `Us` are microseconds.
+From `example/` on macOS, run the four final sweeps with the benchmark window visible on a 120 Hz display. The [runner](run_pan_benchmark.sh) writes JSON Lines to `build/light-results/`. Fields ending in `Us` are microseconds.
 
 ```sh
 flutter pub get
-bash tool/run_pan_benchmark.sh
 bash tool/run_pan_benchmark.sh final
-bash tool/run_pan_benchmark.sh edited-a
 ```
 
-The `final` group runs the four final sweeps. `reuse` uses the shared cycle and intact contribution cache, and `optimized` adds prediction. `stream`, `predict`, `cycle` and `combined` are the original controls. In later trials `missedSlotsOnEntry` counts missed intervals ending on an entering frame. `sharedShadowBytes` is included in `peakPackedCacheBytes` when contribution reuse is active.
+Omit `final` for the whole suite, or replace it with an earlier trial name such as `edited-a`. In the results, `reuse` uses the shared cycle and intact contribution cache. `optimized` also enables prediction. The original controls are `stream`, `predict`, `cycle` and `combined`.
+
+In later trials `missedSlotsOnEntry` counts missed intervals ending on an entering frame. `peakPackedCacheBytes` includes `sharedShadowBytes` when contribution reuse is active.

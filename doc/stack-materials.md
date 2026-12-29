@@ -1,6 +1,6 @@
 # Physically based materials on a sprite stack
 
-Open **Idea gallery → Shadow play → Material**, or use `?idea=pbr` in the [web gallery](idea-gallery.md). The preset starts with two orbiting lamps. Pause to hold them still and switch **PBR** off and on.
+[Open the material inspector](https://leematthewhiggins.github.io/megasprite/examples/?idea=pbr) or choose **Idea gallery → Shadow play → Material**. The web preset starts with two orbiting lamps. Pause and toggle **PBR** to compare the same view. These shaders live in the [example app](../example/README.md). For simpler directional shading on a sprite or projected wall, use the [package lighting API](surfaces.md#cache-artwork-and-move-the-light-independently).
 
 ![Three temple renders under the same two lamps. The third has bright horizontal bands on its pillars.](stack-materials.png)
 
@@ -16,23 +16,43 @@ From left to right, the same 40 slices with classic lighting, the default PBR pa
 
 ## Authoring a stack
 
-The renderer lives in the example. [Temple geometry](../example/lib/ideas/temple.dart) writes RGB and an explicit material byte at each (x, y, z). Zero means air. Two identical colours can have different finishes. A slice can contain all five materials. [StackMaterial](../example/lib/ideas/materials.dart) holds normalized roughness, metallic and emission. In a custom gallery scene, keep the [volume](../example/lib/ideas/lighting.dart) and [scene](../example/lib/ideas/scene.dart) alive between paints.
+[Temple geometry](../example/lib/ideas/temple.dart) stores RGB and a material ID at each voxel. Zero means air. Two identical colours can have different finishes. A slice can contain all five materials. [StackMaterial](../example/lib/ideas/materials.dart) holds roughness, metallic and emission values from 0 to 1.
+
+In the example app, load the [volume](../example/lib/ideas/lighting.dart) and [scene](../example/lib/ideas/scene.dart) once. This setup uses the lighting and materials from the right-hand image above. The UI counts layers from 1. Code uses zero-based, inclusive endpoints.
 
 ```dart
-final volume = await LightVolume.load([], materials: true);
-final scene = Scene(Idea.shadows)
-  ..pbr = true
-  ..lampCount = 2
-  ..selectedMaterial = TempleMaterial.crystal
-  ..materialBand = (first: 15, last: 18); // Zero-based, both ends included.
-scene.materials[TempleMaterial.sandstone] =
-    const StackMaterial(roughness: .29, metallic: .66);
+import 'dart:ui';
+import 'package:megasprite_example/ideas/lighting.dart';
+import 'package:megasprite_example/ideas/materials.dart';
+import 'package:megasprite_example/ideas/scene.dart';
 
-// In paint, with a Canvas and the viewport Size.
-volume.draw(canvas, scene, Projection(size, scene));
+class Courtyard {
+  Courtyard._(this.volume);
 
-// When the owner is disposed, call volume.dispose().
+  final LightVolume volume;
+  final scene = Scene(Idea.shadows)
+    ..pbr = true
+    ..lampCount = 2
+    ..time = 6.7
+    ..selectedMaterial = TempleMaterial.crystal
+    ..materialBand = (first: 15, last: 18);
+
+  static Future<Courtyard> load() async {
+    final court = Courtyard._(await LightVolume.load([], materials: true));
+    court.scene.materials[TempleMaterial.sandstone] =
+        const StackMaterial(roughness: .29, metallic: .66);
+    return court;
+  }
+
+  void paint(Canvas canvas, Size size) {
+    volume.draw(canvas, scene, Projection(size, scene));
+  }
+
+  void dispose() => volume.dispose();
+}
 ```
+
+Keep the result of `await Courtyard.load()` between frames. Call `paint` from your painter and `dispose` when the last user has finished drawing.
 
 The [ID packer](../example/lib/ideas/materials.dart) places each group of three consecutive X coordinates in the red, green and blue channels of one opaque texel. The 768 × 480 colour sheet therefore needs a 256 × 480 ID sheet. That costs 480 KiB in RGBA8 plus 480 KiB of retained CPU bytes for picking. The gallery loads it for the temple so the comparison works immediately. `LightVolume.load` defaults to the classic shader without this allocation, as does Shadow grid.
 
@@ -40,9 +60,11 @@ Both renderers share [voxel traversal, normals, occlusion, shadow tests and loca
 
 ## Reflections on the paving
 
-Open `?idea=reflections`. Pause the lamps and toggle **Trace reflections** while looking at the gold rings and spokes of the compass. Choose **Cut → Try a cut**. The left gate post and its reflection open together. **Undo** restores both.
+[Open the reflection preset](https://leematthewhiggins.github.io/megasprite/examples/?idea=reflections). Pause the lamps and toggle **Trace reflections** while looking at the gold rings and spokes of the compass. Choose **Cut → Try a cut**. The left gate post and its reflection open together. **Undo** restores both.
 
-Choose **Lit → Metallic** to see the mask. White pixels are fully metallic. The stone, jade and crystal on the same floor remain black. Return to **Lit** and reduce Gold's **Metallic** slider to zero to remove the traced reflection. To see the pillar across a larger area, select Jade and raise its **Metallic** slider. Each material keeps its own roughness. **Polish gold** clears any explicit layer override, sets Gold's roughness to 14% and enables tracing. It preserves all metallic and emission values.
+1. In **Material**, choose **Lit → Metallic** to see the mask. White pixels are fully metallic. Stone, jade and crystal on the same floor remain black.
+2. Return to **Lit** and set Gold's **Metallic** slider to zero to remove its traced reflection. Select Jade and raise **Metallic** to see the pillar across a larger area. Each material keeps its own roughness.
+3. **Polish gold** clears the layer override, sets Gold's roughness to 14% and enables tracing. It preserves all metallic and emission values. Use **Reset finish** to restore Gold's original metallic value.
 
 ![Analytic paving, traced reflections, then the same traced view with a hole in the left gate post](reflections.png)
 

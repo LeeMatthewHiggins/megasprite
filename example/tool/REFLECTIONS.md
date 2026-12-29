@@ -1,6 +1,6 @@
 # Traced reflections at 120 Hz
 
-The [temple demo](../../doc/stack-materials.md#reflections-on-the-paving) has an analytic environment and an optional second ray through the editable stack. Both paths use the same camera, material atlas, polish, lamps, shadows and tone mapping. They compile into separate fragment programs. The distance field is prepared once on load in both cases so the switch works without reloading.
+Open the [temple demo](https://leematthewhiggins.github.io/megasprite/examples/?idea=reflections), pause and toggle **Trace reflections**. Both [reflection paths](../../doc/stack-materials.md#reflections-on-the-paving) share the same camera, material atlas, polish, lamps, shadows and tone mapping. They compile into separate fragment programs. Both prepare the distance field once on load so switching modes takes no rebuild.
 
 ## Results
 

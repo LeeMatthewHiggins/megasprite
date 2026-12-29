@@ -1,14 +1,16 @@
 # Streaming the shadow grid
 
-This is the original stop-and-wait baseline. See [continuous panning](PAN.md) for velocity-based prefetch and shared lighting in the current demo.
+This benchmark waits for the camera's new view to load after every move. The [current demo](https://leematthewhiggins.github.io/megasprite/examples/?demo=shadow-grid) also supports [continuous panning](PAN.md), velocity-based prefetch and shared lighting.
 
 [Shadow grid](../lib/shadow_grid.dart) divides a 4 × 4 world into 16 independent island stacks. Each stack has 40 layers, a local shadow cache and 384 moving coloured lights. The default 2 × 2 camera sees 1,536 of the world's 6,144 lights. An island contains the entire stack, including offscreen geometry that can block light inside it. Islands do not cast shadows on each other.
 
-The [controller](../lib/ideas/island_grid.dart) uses [SpriteGrid](../../lib/src/sprite_grid.dart) with one world unit per island, no padding and two concurrent loads. A cell receives its own editable surface, height map, light map and shadow cache. All cells share an intact template, immutable colour and address textures, lamp paths and a shader program. Eviction disposes the island. The session retains its cut history and global animation clock so that a return visit can restore it directly. A user can undo a cut on a distant island without loading it.
+The [benchmark](../lib/grid_benchmark.dart) uses [SpriteGrid](../../lib/src/sprite_grid.dart) with one world unit per island, no padding and two concurrent loads. Each cell has its own editable surface, height map, light map and shadow cache. All cells share an intact template, colour and address textures, lamp paths and a shader program.
+
+The [interactive controller](../lib/ideas/island_grid.dart) keeps a cut history and a global clock when it unloads an island. Returning restores the cuts at the current animation tick. You can undo a cut on a distant island without loading it.
 
 ## Measured trade-off
 
-Apple M3 Pro, macOS, Flutter 3.44.4 release. The [runner](../lib/grid_benchmark.dart) starts four fresh processes in resident, stream, stream, resident order. Both strategies update only the four visible cells. The resident strategy loads all 16 upfront and retains offscreen caches. The streaming strategy keeps the two overlapping cells and replaces two on each pan. Both start with the same template preparation and neither prefetches.
+Apple M3 Pro, macOS, Flutter 3.44.4 release. The [runner](run_grid_benchmark.sh) starts four fresh processes in resident, stream, stream, resident order. Both strategies update only the four visible cells. The resident strategy loads all 16 upfront and retains offscreen caches. Streaming keeps the two overlapping cells and replaces two on each pan. Both start with the same template and neither prefetches.
 
 | Metric | All resident | Stream visible |
 | --- | ---: | ---: |
@@ -20,7 +22,7 @@ Apple M3 Pro, macOS, Flutter 3.44.4 release. The [runner](../lib/grid_benchmark.
 | First 24 updates after arrival, p95 per run | 21.60 / 22.14 ms | 20.42 / 21.01 ms |
 | Next 30 updates, median per run | 2.60 / 2.78 ms | 2.60 / 2.60 ms |
 
-Streaming reduced the packed shadow payload by 75% and estimated texture memory by 68%. A pan takes longer because it must create and upload two new volumes. The median move exceeds the 8.33 ms budget for 120 Hz. For a camera with predictable motion, try a small world-space padding to load neighbours ahead of the visible edge. That trades some of the memory savings for earlier loading.
+Streaming reduced the packed shadow payload by 75% and estimated texture memory by 68%. A pan takes longer because it must create and upload two new volumes. The median move exceeded the 8.33 ms budget for 120 Hz. The [prefetch comparison](PAN.md#final-settings) measures how early loading changes the result.
 
 Readiness covers loading or resuming the current lighting generation. Update times cover the four visible volumes through image upload. These measurements exclude on-screen painting, display timing and user interaction. Texture bytes count the shared colour and lookup once. The packed cache records RGB contributions and their addresses. Neither figure measures process memory, transient allocations, other CPU-side state or driver overhead.
 

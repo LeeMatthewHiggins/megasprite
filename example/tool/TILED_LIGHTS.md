@@ -1,6 +1,6 @@
 # Moving coloured lights at 120 Hz
 
-The [gallery](../../doc/idea-gallery.md#moving-lights-and-destructible-stone) can now compare shadow maps for up to 16,384 moving local lights. Open `?idea=tiled` in the web gallery, pause, and switch between **Full**, **Trace** and **Cached**. Turn on **Sources** to see the positions. The native [benchmark](../lib/light_benchmark.dart) draws the same temple without UI, markers for local lights or CRT.
+Open [Tiled lights](https://leematthewhiggins.github.io/megasprite/examples/?idea=tiled), pause and switch between **Full**, **Trace** and **Cached**. Turn on **Sources** to see the positions. The [gallery](../../doc/idea-gallery.md#moving-lights-and-destructible-stone) supports up to 16,384 moving local lights. The native [benchmark](../lib/light_benchmark.dart) draws the same temple without UI, markers for local lights or CRT.
 
 ## Conditions
 
@@ -92,7 +92,7 @@ The FIFO reuse cache holds at most 24 entries per lamp. Packed contribution data
 
 ## How to reproduce
 
-Run in `example/` with a visible 120 Hz display. Keep the window visible and large enough for the requested stage. The app exits after each suite. The [runner](run_light_benchmarks.sh) writes JSON Lines into `build/light-results/`.
+Run in `example/` on macOS. Keep the benchmark visible on a 120 Hz display with enough room for the requested stage. The [runner](run_light_benchmarks.sh) launches a fresh process for each suite and writes JSON Lines to `build/light-results/`.
 
 ```sh
 flutter pub get

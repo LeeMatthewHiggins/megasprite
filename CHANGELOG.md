@@ -1,3 +1,10 @@
+## 0.4.0
+
+- Turn a 2D character mid-stride with `SpriteDirections`. Attach props and effects to each pose with `SpriteAnchors`.
+- Generate an atlas from horizontal slices with `SpriteAtlas.fromSlices`. Use `SpriteProjection` to rotate a stack and place panels or attachments. Use `SpriteSurface` for custom planes.
+- Reuse a drawing at different zoom levels with `SpriteSurfaceCache`. Add coloured directional lights with `SpriteLighting`.
+- Try the parts independently in [Surface lab](https://leematthewhiggins.github.io/megasprite/examples/?demo=surface-lab). Existing 0.3.0 painters and stack calls need no code changes.
+
 ## 0.3.0
 
 ### Rendering and animation

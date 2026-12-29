@@ -2,6 +2,8 @@
 
 At 48 layers, median offscreen latency was **565–594 µs for bevel** and **616–632 µs for contour**. Going from 8 to 48 layers increased the contour median by 23–25%. Bevel and plain RGBA switched order between passes. A consistent bevel cost or a precise cost for the final CRT treatment cannot be inferred from these two runs.
 
+The probe's **Bevel + CRT** case enables the scanline effect inside the [stack shader](../shaders/stack.frag). The gallery's [CRT display pass](../../doc/idea-gallery.md#crt-display) processes the whole scene separately and is outside this measurement.
+
 ## Repeat on macOS
 
 From `example/` on a Mac with Flutter and Xcode installed, run the following commands. The app prints one JSON record per pass and exits.

@@ -114,12 +114,15 @@ class MegaSpriteAtlasPainter extends CustomPainter {
       _rects[rIndex++] = src.bottom;
     }
 
-    if (tIndex == 0) return;
+    if (tIndex > 0) _drawBatches(canvas, tIndex);
+  }
+
+  void _drawBatches(Canvas canvas, int length) {
     // Skwasm copies both arrays onto its native stack. A single 2,048-sprite
     // draw consumes 64 KiB before Skia starts. Keep each pair within 16 KiB.
-    final stride = kIsWasm ? 512 * 4 : tIndex;
-    for (var start = 0; start < tIndex; start += stride) {
-      final end = math.min(start + stride, tIndex);
+    final stride = kIsWasm ? 512 * 4 : length;
+    for (var start = 0; start < length; start += stride) {
+      final end = math.min(start + stride, length);
       final whole = start == 0 && end == _transforms.length;
       canvas.drawRawAtlas(
         _clonedImage!,

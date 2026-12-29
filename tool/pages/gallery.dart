@@ -39,6 +39,14 @@ const _games = <_Entry>[
 
 const _examples = <_Entry>[
   (
+    id: 'surface-lab',
+    title: 'Surface lab',
+    source: 'surface_lab',
+    alt: 'A stack of slices becomes a citrus kiosk with a rooftop sign',
+    instructions: 'Drag to rotate and tilt a juice kiosk. Switch off the '
+        'panels, sign or light to see how each part works.',
+  ),
+  (
     id: 'shadow-grid',
     title: 'Shadow grid',
     source: 'shadow_grid',

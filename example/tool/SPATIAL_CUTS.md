@@ -1,6 +1,8 @@
 # Cutting the temple under 6,144 moving coloured lights
 
-Open the [idea gallery](../../doc/idea-gallery.md) with `?idea=cuts`. It starts the radius-4 sequence with every lamp moving every tick. Use **Cycle cuts** to stop the sequence, **Cut** to carve by hand, and **Undo** to restore stone. The overlay retains the latest edit time and count of traced lamp positions. Web runs the serial path. In the native app, select **Light → Cached → 6144 → All every tick**, turn off the long-range lamps and select **Cut → Cycle cuts**.
+Open [Spatial cuts](https://leematthewhiggins.github.io/megasprite/examples/?idea=cuts). The browser runs the radius-4 sequence serially with every lamp moving every tick. Turn off **Cycle cuts** to carve by hand. **Undo** restores stone. The overlay shows the latest edit time and number of lamp positions traced.
+
+In the native [Idea gallery](../../doc/idea-gallery.md), choose **Shadow play → Light → Cached → 6144 → All every tick**, turn off the long-range lamps and select **Cut → Cycle cuts**.
 
 ## Results
 

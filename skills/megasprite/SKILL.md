@@ -1,6 +1,6 @@
 ---
 name: megasprite
-description: Build, debug or benchmark Flutter sprites with MegaSprite. Use for the MegaSprite CLI, packing sheets into ZIPs, inspecting and validating atlas frames, generating Dart IDs, drawRawAtlas, shaders, sprite batches and stacked layers.
+description: Build, debug or benchmark Flutter sprites with MegaSprite. Use for atlas packing, the Dart CLI, generated IDs, drawRawAtlas, shader batches, directional animation, attachment points, sprite stacks, projected panels and lighting.
 ---
 
 # MegaSprite
@@ -34,6 +34,8 @@ Repeat the identical generate command with `--check` in CI. Update stale generat
 
 ## Build and animate
 
+- Use MegaSprite 0.4.0 or later for [surfaces and attachments](../../doc/surfaces.md). For a 2D character use `SpriteDirections<T>` with clockwise headings starting at +X and stride in cycles. Store `SpriteAnchors` per frame and use the same pose for drawing and effects.
+- For a projected model share one view between `paintStack`, `paintBox` and `project`. The top slice is at `base + (layers - 1) * spacing`. Use a separate `SpriteSurfaceCache` per distinct drawing. Keep lights and animation outside it. See `example/lib/surfaces/kiosk.dart`. Run `flutter test test/surface_lab_test.dart` from the gallery and `dart run tool/check_readme.dart` from the root.
 - Use the pure Dart entry point `package:megasprite/megasprite_atlas.dart` in scripts.
 - Use `ZipAtlasLoader().loadPages(bytes)` for multiple pages. Pass the descriptor and sprites to `AnimatedSpriteLoader.loadAll`. Draw each frame from the atlas at `currentFrame.pageIndex`. Dispose the pages after removing all consumers.
 - For square, row-major slices, reuse a `SpriteStackPainter` and dispose it before the atlas. See the scenery in `example/lib/pocket_rally/prop_stacks.dart`. The three games use hosted Dentity through the gallery's pubspec.
