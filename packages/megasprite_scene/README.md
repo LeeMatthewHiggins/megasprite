@@ -1,8 +1,16 @@
 # MegaSprite for Scene
 
-An experimental Dart package for drawing stacked sprites in [Scene](https://pub.dev/packages/scene3d). The library has no Flutter dependency. The host supplies Scene textures and a draw list. You can mix stacks with regular sprites, text and shapes.
+Draw stacked sprites and textured panels in [Scene](https://pub.dev/packages/scene3d) with pure Dart. Supply a texture and a `DrawList2D` from your game. Mix stacks with sprites, text and shapes in the same list. For the Flutter canvas, see [MegaSprite](https://pub.dev/packages/megasprite).
 
-Use Dart 3.14 or newer and a path dependency on this directory. The package is separate from the published Flutter library. Scene 0.25.0 is pinned for this experiment.
+## Install
+
+Use Dart 3.14 or newer. Add both packages if you import Scene's types directly.
+
+```sh
+dart pub add megasprite_scene scene3d:^0.25.0
+```
+
+To try projection and batching without a GPU, run `dart run example/example.dart` from this package's directory.
 
 ## Draw one model many times
 
@@ -27,6 +35,8 @@ void drawCrates(DrawList2D list, Texture page, double yaw) {
   }
 }
 ```
+
+The host owns the texture. Check `crate.fits(page.width, page.height)` when loading it. Both stacks and panels use linear filtering by default. Pass `filter: CanvasFilter.nearest` for crisp pixel art or tightly packed tiles.
 
 This example assumes the two crates never overlap. For a rotating camera, sort overlapping objects by projected foot position first. Yaw is in radians. Pitch is the vertical scale of the ground, usually the sine of the camera elevation. Lift converts model height into screen height. Use `view.ground(x, y)` after undoing the camera pan and zoom to pick a point on the ground.
 

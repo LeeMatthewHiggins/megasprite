@@ -33,6 +33,24 @@ The [Pages workflow](.github/workflows/pages.yml) saves a `megasprite-wasm` buil
 
 ## Prepare a release
 
+### Scene
+
+The [pure Dart Scene adapter](packages/megasprite_scene/) has its own version and release archive. Use Dart 3.14 or newer. The Flutter archive excludes `packages/` and pub applies that exclusion inside the checkout too. Test the adapter, then validate a clean export of the committed files outside the repository.
+
+```sh
+cd packages/megasprite_scene
+dart pub get
+dart analyze --fatal-infos
+dart test
+dart run example/example.dart
+dart doc --validate-links
+stage=$(mktemp -d)
+git archive HEAD:packages/megasprite_scene | tar -x -C "$stage"
+dart pub publish --directory "$stage" --dry-run
+```
+
+### Flutter
+
 Check the version in the pubspec, README and changelog. Refresh the gallery and editor lockfiles. Inspect the archive for the example source, both screenshots, package shader and license. Keep development tools, private projects and generated platform files out of the archive.
 
 ```sh

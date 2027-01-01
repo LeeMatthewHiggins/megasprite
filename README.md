@@ -86,9 +86,11 @@ dart run bin/megasprite.dart generate -i build/game.zip -o build/game_atlas.g.da
 
 Use `GameAtlasSprites.stacks` to [look up a frame and draw its page](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/recipes.md#build-export-and-reload). The [MegaSprite skill](https://github.com/LeeMatthewHiggins/megasprite/blob/main/skills/megasprite/SKILL.md) covers command discovery, validation and checking generated files in CI.
 
-## Try Scene from Dart
+## Use Scene from Dart
 
-The experimental [megasprite_scene package](packages/megasprite_scene/README.md) projects stacks and painted panels into Scene’s instanced GPU renderer. It has its own Dart SDK requirement and tests. The Flutter package is unchanged.
+For a pure Dart game using [Scene](https://pub.dev/packages/scene3d), install [megasprite_scene](https://pub.dev/packages/megasprite_scene) with Dart 3.14 or newer. Draw stacked atlas slices and painted panels into a Scene draw list, pick ground positions and group compatible draws without changing which objects overlap. See the [runnable example](https://pub.dev/packages/megasprite_scene/example).
+
+Flutter apps that draw on a `Canvas` can keep using `megasprite` on its own.
 
 ## Explore the examples
 

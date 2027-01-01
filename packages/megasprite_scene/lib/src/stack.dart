@@ -18,21 +18,41 @@ final class StackPanel {
   final Rect2D source;
   final Point3 origin, across, down;
 
+  /// Returns the visible face in canvas coordinates, or null when culled.
+  /// Throws [ArgumentError] if the projected geometry is non-finite.
   ({Point2 origin, Point2 u, Point2 v})? project(StackProjection view) {
     final u = view.vector(across), v = view.vector(down);
-    if (u.x * v.y - u.y * v.x <= 1e-8) return null;
-    return (origin: view.vector(origin), u: u, v: v);
+    final area = u.x * v.y - u.y * v.x;
+    if (!area.isFinite) throw ArgumentError('Invalid projected panel axes.');
+    if (area <= 1e-8) return null;
+    final corner = view.vector(origin);
+    if (!corner.x.isFinite || !corner.y.isFinite) {
+      throw ArgumentError('Invalid projected panel origin.');
+    }
+    return (origin: corner, u: u, v: v);
   }
 
   /// Draws only the front face. Returns whether the panel was submitted.
+  ///
+  /// A visible [source] must have positive area and fit within [page].
+  /// Use [CanvasFilter.nearest] for tightly packed pixel art.
   bool draw(
     DrawList2D list,
     Texture page,
     StackProjection view, {
     bool premultiplied = false,
+    CanvasFilter filter = CanvasFilter.linear,
   }) {
     final plane = project(view);
     if (plane == null) return false;
+    if (!source.isFinite ||
+        source.isEmpty ||
+        source.left < 0 ||
+        source.top < 0 ||
+        source.right > page.width ||
+        source.bottom > page.height) {
+      throw ArgumentError.value(source, 'source', 'Invalid panel region.');
+    }
     final (:origin, :u, :v) = plane;
     list.save();
     try {
@@ -42,6 +62,7 @@ final class StackPanel {
         source,
         const Rect2D.fromLTWH(0, 0, 1, 1),
         premultiplied: premultiplied,
+        filter: filter,
       );
     } finally {
       list.restore();
@@ -139,11 +160,13 @@ final class SceneStack {
   }
 
   /// Draw at the current canvas origin, after submitting any rear attachments.
+  /// Use [CanvasFilter.nearest] for tightly packed pixel art.
   void draw(
     DrawList2D list,
     Texture page,
     StackProjection view, {
     bool premultiplied = false,
+    CanvasFilter filter = CanvasFilter.linear,
   }) {
     if (!fits(page.width, page.height)) {
       throw ArgumentError('The texture does not contain all slices.');
@@ -152,7 +175,13 @@ final class SceneStack {
     list.save();
     try {
       list.scale(1, view.pitch);
-      list.drawAtlas(page, _transforms, _sources, premultiplied: premultiplied);
+      list.drawAtlas(
+        page,
+        _transforms,
+        _sources,
+        premultiplied: premultiplied,
+        filter: filter,
+      );
     } finally {
       list.restore();
     }
