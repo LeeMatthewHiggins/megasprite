@@ -45,7 +45,7 @@ dart test
 dart run example/example.dart
 dart doc --validate-links
 stage=$(mktemp -d)
-git archive HEAD:packages/megasprite_scene | tar -x -C "$stage"
+git archive HEAD -- . | tar -x -C "$stage"
 dart pub publish --directory "$stage" --dry-run
 ```
 
