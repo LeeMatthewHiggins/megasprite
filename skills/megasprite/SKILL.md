@@ -34,6 +34,7 @@ Repeat the identical generate command with `--check` in CI. Update stale generat
 
 ## Build and animate
 
+- For a pure Dart Scene draw list use [megasprite_scene](https://pub.dev/packages/megasprite_scene) with Dart 3.14 or newer. Check `SceneStack.fits` on load, then reuse the model and share one `StackProjection` with its panels. Sort by depth before calling `SceneBatcher.reorder`. Bound every item including effects and use a key that includes all render state. Check actual batches with `DrawList2D.runCount`.
 - Use MegaSprite 0.4.0 or later for [surfaces and attachments](../../doc/surfaces.md). For a 2D character use `SpriteDirections<T>` with clockwise headings starting at +X and stride in cycles. Store `SpriteAnchors` per frame and use the same pose for drawing and effects.
 - For a projected model share one view between `paintStack`, `paintBox` and `project`. The top slice is at `base + (layers - 1) * spacing`. Use a separate `SpriteSurfaceCache` per distinct drawing. Keep lights and animation outside it. See `example/lib/surfaces/kiosk.dart`. Run `flutter test test/surface_lab_test.dart` from the gallery and `dart run tool/check_readme.dart` from the root.
 - Use the pure Dart entry point `package:megasprite/megasprite_atlas.dart` in scripts.

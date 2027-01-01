@@ -1,0 +1,20 @@
+name: megasprite_scene
+description: Draw sprite stacks and textured panels in Scene with pure Dart. Project points, pick ground positions and batch draws while preserving overlap order.
+version: 0.1.0
+repository: https://github.com/LeeMatthewHiggins/megasprite/tree/main/packages/megasprite_scene
+issue_tracker: https://github.com/LeeMatthewHiggins/megasprite/issues
+topics:
+  - sprites
+  - texture-atlas
+  - game-development
+  - rendering
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  scene3d: ^0.25.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.31.0
