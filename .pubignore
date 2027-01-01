@@ -1,6 +1,7 @@
 # Ship the library, runtime shader, example source and package documentation.
 # The independent Flutter editor and native runner projects live on GitHub.
 /tool/
+/packages/
 /concepts/
 /web/
 /macos/

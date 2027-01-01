@@ -1,5 +1,9 @@
 include: package:very_good_analysis/analysis_options.yaml
 
+analyzer:
+  exclude:
+    - packages/megasprite_scene/**
+
 linter:
   rules:
     public_member_api_docs: false

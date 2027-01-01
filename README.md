@@ -86,6 +86,10 @@ dart run bin/megasprite.dart generate -i build/game.zip -o build/game_atlas.g.da
 
 Use `GameAtlasSprites.stacks` to [look up a frame and draw its page](https://github.com/LeeMatthewHiggins/megasprite/blob/main/doc/recipes.md#build-export-and-reload). The [MegaSprite skill](https://github.com/LeeMatthewHiggins/megasprite/blob/main/skills/megasprite/SKILL.md) covers command discovery, validation and checking generated files in CI.
 
+## Try Scene from Dart
+
+The experimental [megasprite_scene package](packages/megasprite_scene/README.md) projects stacks and painted panels into Scene’s instanced GPU renderer. It has its own Dart SDK requirement and tests. The Flutter package is unchanged.
+
 ## Explore the examples
 
 Run `flutter pub get` and `flutter run` in [example/](https://github.com/LeeMatthewHiggins/megasprite/blob/main/example/README.md) with Flutter 3.27 or newer. To build both the gallery and Atlas Creator for the web, run `dart tool/build_pages.dart` from the repository root with Flutter 3.35 or newer.
