@@ -46,7 +46,17 @@ Put painted surfaces on the same page. A `StackPanel` uses a pixel source rectan
 
 Scene submits consecutive compatible quads as instances. Adjacent copies can have different positions, scales, rotations and source rectangles. A 12-slice stack uses 12 quad instances. A batch is a group of compatible instances, so a change of texture, material or blend state can start a new one.
 
-Use `SceneBatcher<T>.reorder` on a mutable list after depth sorting. Supply a key for shared render state and a conservative screen rectangle for each complete item. Include protruding panels and effects. The batcher never moves an item past one it touches or overlaps. The search window defaults to 32 neighbors. The returned count describes key changes. Check `DrawList2D.runCount` for actual instanced runs in the outer list. Offscreen passes have their own runs.
+Reuse a `SceneBatcher<T>` across frames. Start with a mutable list in painter order. Include the texture page, material, filter and blend state in the key whenever they vary. Include protruding panels, filtering and effects in the screen bounds.
+
+| Method | When to use it |
+| --- | --- |
+| `reorderPages` | Repeated atlas pages span the whole pass. A 64 × 64 grid tracks the last run touching each region. |
+| `reorder` | Sprites are crowded together. Check exact bounds within a window of 32 neighbours by default. |
+| `groupIndependent` | Every draw has an independent destination, such as a separate tile in a shadow atlas. |
+
+The first two preserve the relative order of touching and overlapping items. Run them separately for each pass or compositing boundary. The last method groups every occurrence of a key and requires order-independent draws. See the [executable example](example/example.dart).
+
+Draw the resulting list in sequence. The returned count measures runs of equal keys. Check `DrawList2D.runCount` for actual instanced runs in the outer list. Offscreen passes have their own runs.
 
 Bind a Scene `Material2D` on the list before drawing a layer. Store values that vary between objects as instance attributes so they can share the same material. Use a separate target only if a shader needs the combined pixels of several draws.
 

@@ -1,3 +1,7 @@
+## Unreleased
+
+- Group compatible instances across a whole pass with `SceneBatcher.reorderPages`, preserving overlap order. Use `groupIndependent` for independent atlas tiles.
+
 ## 0.1.0
 
 - Draw a stack of square atlas slices with `SceneStack`. Choose linear or nearest-neighbour filtering and reuse the model across frames.

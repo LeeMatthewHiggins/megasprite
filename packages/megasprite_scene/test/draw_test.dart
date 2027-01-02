@@ -26,6 +26,36 @@ void main() {
   final view = StackProjection(yaw: 0, pitch: .5, lift: 1);
   final stack = SceneStack(tile: 16, columns: 4, layers: 7);
 
+  test('page and filter keys predict the runs recorded by Scene', () {
+    final other = _Page();
+    final batcher = SceneBatcher<int>();
+    final list = DrawList2D();
+    const tile = Rect2D.fromLTWH(0, 0, 16, 16);
+    final states = [
+      (page, CanvasFilter.linear),
+      (other, CanvasFilter.linear),
+      (page, CanvasFilter.nearest),
+    ];
+    (Texture, CanvasFilter) key(int i) => states[i % states.length];
+    for (final overlap in [false, true]) {
+      Rect2D bounds(int i) =>
+          Rect2D.fromLTWH(overlap && i == 3 ? 32 : i * 32.0, 0, 16, 16);
+      final order = [0, 1, 2, 3, 4, 5];
+      final runs = overlap
+          ? batcher.reorderPages(order, keyOf: key, boundsOf: bounds)
+          : batcher.groupIndependent(order, keyOf: key);
+      list.reset();
+      for (final i in order) {
+        final (texture, filter) = key(i);
+        list.drawTextureRect(texture, tile, bounds(i), filter: filter);
+      }
+      expect(list.length, 6);
+      expect(list.runCount, overlap ? 4 : 3);
+      expect(runs, list.runCount);
+      if (overlap) expect(order.indexOf(1), lessThan(order.indexOf(3)));
+    }
+  });
+
   test('stacks and panels instance together until the filter changes', () {
     final list = DrawList2D()..save();
     final panel = _panel();
