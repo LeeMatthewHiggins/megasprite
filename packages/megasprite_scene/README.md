@@ -54,7 +54,7 @@ Reuse a `SceneBatcher<T>` across frames. Start with a mutable list in painter or
 | `reorder` | Sprites are crowded together. Check exact bounds within a window of 32 neighbours by default. |
 | `groupIndependent` | Every draw has an independent destination, such as a separate tile in a shadow atlas. |
 
-The first two preserve the relative order of touching and overlapping items. Run them separately for each pass or compositing boundary. The last method groups every occurrence of a key and requires order-independent draws. See the [executable example](example/example.dart).
+The first two preserve the relative order of touching and overlapping items. Run them separately for each pass or compositing boundary. The last method groups every occurrence of a key and requires order-independent draws. See the [executable example](https://github.com/LeeMatthewHiggins/megasprite/blob/main/packages/megasprite_scene/example/example.dart).
 
 Draw the resulting list in sequence. The returned count measures runs of equal keys. Check `DrawList2D.runCount` for actual instanced runs in the outer list. Offscreen passes have their own runs.
 
