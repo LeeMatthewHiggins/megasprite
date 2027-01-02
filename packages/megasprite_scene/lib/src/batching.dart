@@ -1,4 +1,5 @@
-import 'dart:math' show min;
+import 'dart:math' show max, min;
+import 'dart:typed_data';
 
 import 'package:scene3d/canvas.dart' show Rect2D;
 
@@ -16,6 +17,31 @@ final class SceneBatcher<T> {
   final int window;
   var _keys = const <Object?>[];
   var _bounds = const <Rect2D?>[];
+
+  /// Groups compatible instances across the whole pass, regardless of [window].
+  ///
+  /// [keyOf] identifies the atlas page and all other shared draw state. Give
+  /// [boundsOf] the same conservative screen rectangles as for [reorder].
+  /// A small grid tracks the last run touching each region. Sharing a cell
+  /// may keep two disjoint sprites in order, but touching sprites never swap.
+  /// Large objects and very dense scenes may benefit more from [reorder].
+  ///
+  /// Returns the number of key runs. The count cannot exceed the input count.
+  /// Reuse this batcher to retain its scratch buffers between frames.
+  int reorderPages(
+    List<T> items, {
+    required Object Function(T) keyOf,
+    required Rect2D Function(T) boundsOf,
+  }) => _pages.schedule(items, keyOf, boundsOf);
+
+  /// Groups all instances with the same key into one run, in first-use order.
+  ///
+  /// Use only for independent destinations such as separate atlas tiles.
+  /// The order within each key is stable. For painter order use [reorderPages].
+  int groupIndependent(List<T> items, {required Object Function(T) keyOf}) =>
+      _pages.schedule(items, keyOf, null);
+
+  late final _pages = _PageRuns<T>();
 
   /// Reorders a mutable list in painter order and returns the resulting number
   /// of consecutive runs with equal [keyOf] values.
@@ -45,11 +71,7 @@ final class SceneBatcher<T> {
       for (var i = 0; i < length; i++) {
         final item = items[i];
         final rect = boundsOf(item);
-        if (!rect.isFinite ||
-            rect.right < rect.left ||
-            rect.bottom < rect.top) {
-          throw ArgumentError.value(rect, 'boundsOf', 'Invalid bounds at $i');
-        }
+        _checkBounds(rect, i);
         _keys[i] = keyOf(item);
         _bounds[i] = rect;
       }
@@ -109,5 +131,115 @@ final class SceneBatcher<T> {
       }
     }
     return i;
+  }
+}
+
+void _checkBounds(Rect2D rect, int index) {
+  if (!rect.isFinite || rect.right < rect.left || rect.bottom < rect.top) {
+    throw ArgumentError.value(rect, 'boundsOf', 'Invalid bounds at $index');
+  }
+}
+
+final class _PageRuns<T> {
+  static const _side = 64;
+  final _latest = <Object, int>{};
+  late final _grid = Uint32List(_side * _side);
+  var _runs = Uint32List(0);
+  var _ends = Uint32List(0);
+  var _items = <T?>[];
+  var _rects = <Rect2D?>[];
+
+  int schedule(
+    List<T> items,
+    Object Function(T) keyOf,
+    Rect2D Function(T)? boundsOf,
+  ) {
+    final n = items.length;
+    if (n == 0) return 0;
+    if (_items.length < n) {
+      final capacity = 1 << (n - 1).bitLength;
+      _items = List<T?>.filled(capacity, null);
+      _runs = Uint32List(capacity);
+      _ends = Uint32List(capacity + 1);
+    }
+    try {
+      if (boundsOf != null) {
+        _prepare(items, boundsOf);
+      }
+      var count = 0;
+      for (var i = 0; i < n; i++) {
+        final item = items[i];
+        final key = keyOf(item);
+        var run = _latest[key] ?? 0;
+        if (boundsOf != null) run = _place(_rects[i]!, run, count);
+        if (run == 0) {
+          _latest[key] = run = ++count;
+          _ends[run] = 0;
+        }
+        _runs[i] = run;
+        _ends[run]++;
+        _items[i] = item;
+      }
+      for (var i = 2; i <= count; i++) {
+        _ends[i] += _ends[i - 1];
+      }
+      for (var i = n - 1; i >= 0; i--) {
+        items[--_ends[_runs[i]]] = _items[i] as T;
+      }
+      return count;
+    } finally {
+      _latest.clear();
+      _items.fillRange(0, n, null);
+      if (boundsOf != null) _rects.fillRange(0, n, null);
+    }
+  }
+
+  double _left = 0, _top = 0, _sx = 0, _sy = 0;
+
+  void _prepare(List<T> items, Rect2D Function(T) boundsOf) {
+    if (_rects.length < items.length) {
+      _rects = List<Rect2D?>.filled(_items.length, null);
+    }
+    _grid.fillRange(0, _grid.length, 0);
+    _left = _top = double.infinity;
+    var right = double.negativeInfinity, bottom = double.negativeInfinity;
+    for (var i = 0; i < items.length; i++) {
+      final r = boundsOf(items[i]);
+      _checkBounds(r, i);
+      _rects[i] = r;
+      _left = min(_left, r.left);
+      _top = min(_top, r.top);
+      right = max(right, r.right);
+      bottom = max(bottom, r.bottom);
+    }
+    _sx = (_side - 1) / max(1.0, right - _left);
+    _sy = (_side - 1) / max(1.0, bottom - _top);
+  }
+
+  int _place(Rect2D rect, int run, int last) {
+    // Both endpoints are inclusive. An overflowing span collapses the
+    // corresponding axis into one cell to keep the ordering conservative.
+    final x0 = _sx == 0 ? 0 : ((rect.left - _left) * _sx).floor();
+    final x1 = _sx == 0 ? 0 : ((rect.right - _left) * _sx).floor();
+    final y0 = _sy == 0 ? 0 : ((rect.top - _top) * _sy).floor();
+    final y1 = _sy == 0 ? 0 : ((rect.bottom - _top) * _sy).floor();
+    if (run != 0 && run != last) {
+      check:
+      for (var y = y0; y <= y1; y++) {
+        for (var i = y * _side + x0; i <= y * _side + x1; i++) {
+          if (_grid[i] > run) {
+            run = 0;
+            break check;
+          }
+        }
+      }
+    }
+    final target = run == 0 ? last + 1 : run;
+    for (var y = y0; y <= y1; y++) {
+      for (var i = y * _side + x0; i <= y * _side + x1; i++) {
+        _grid[i] = target;
+      }
+    }
+    return run;
   }
 }

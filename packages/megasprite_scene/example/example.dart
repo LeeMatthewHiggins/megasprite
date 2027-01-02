@@ -17,7 +17,7 @@ void main() {
     (page: 'crate', bounds: const Rect2D.fromLTWH(64, 8, 16, 16)),
   ];
   final batcher = SceneBatcher<({String page, Rect2D bounds})>();
-  final runs = batcher.reorder(
+  final runs = batcher.reorderPages(
     draws,
     keyOf: (draw) => draw.page,
     boundsOf: (draw) => draw.bounds,
